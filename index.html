@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="author" content="TaiOne">
+  <meta name="theme-color" content="#f5f3ec">
+  <meta name="description" content="NL WWS Rent Points Check — offline Wet betaalbare huur points estimator (area, WOZ value, energy label A++++ to G, kitchen, bathroom) classifying Social, Mid-rent (≤186 pts) and Free sector max basic rent in the Netherlands.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="NL WWS Rent Points Check">
+  <meta property="og:description" content="Estimate Dutch WWS rent points and statutory maximum basic rent for Social, Mid-rent (≤186 pts) and Free sector apartments or houses offline.">
+  <title>NL WWS Rent Points Check</title>
+  <!-- web:head -->
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/app-192.png">
+  <link rel="apple-touch-icon" href="./icons/app-180.png">
+  <link rel="stylesheet" href="./style.css">
+  <script defer src="./version.js"></script>
+  <script defer src="./locales.js"></script>
+  <script defer src="./calc.js"></script>
+  <script defer src="./app.js"></script>
+  <script defer src="./site.js"></script>
+  <script defer src="./download.js"></script>
+  <script defer src="./versions.js"></script>
+  <!-- /web:head -->
+</head>
+<body>
+  <main>
+    <header class="topbar">
+      <div class="brand">
+        <div class="title-row">
+          <strong id="appTitle">NL WWS Rent Points Check</strong>
+          <span class="region-badge" data-text="regionBadge">NL Only</span>
+        </div>
+        <span class="ver-wrap" dir="ltr">
+          <small id="version"></small>
+          <small class="beta-tag">· Beta</small>
+          <small class="byline">by TaiOne</small>
+        </span>
+      </div>
+      <div class="top-actions">
+        <select id="language" aria-label="Language"></select>
+        <button id="help" type="button" aria-label="Help" aria-haspopup="dialog">?</button>
+      </div>
+    </header>
+
+    <section class="card hero-card" aria-live="polite">
+      <div class="hero-head">
+        <span class="label" data-text="heroLabel">Estimated WWS score &amp; max basic rent</span>
+        <span id="statusPill" class="status-pill" data-status="mid">Mid-rent cap (144–186 pts)</span>
+      </div>
+
+      <div class="hero-metric">
+        <output id="pointsValue" dir="ltr">0 pts</output>
+        <strong id="maxRentValue" class="hero-rent num" dir="ltr">€0.00 / mo</strong>
+      </div>
+
+      <div class="hero-foot">
+        <span id="rentStatusText" class="muted"></span>
+        <span id="yearBadge" class="year-badge num" dir="ltr">2026</span>
+      </div>
+
+      <div class="svg-wrap">
+        <svg id="gaugeSvg" viewBox="0 0 600 74" role="img" aria-label="WWS points sector scale"></svg>
+      </div>
+
+      <div class="breakdown-grid">
+        <div class="bd-cell">
+          <span data-text="bdArea">Living area</span>
+          <strong id="valArea" class="num" dir="ltr">0</strong>
+        </div>
+        <div class="bd-cell">
+          <span class="bd-head">
+            <span data-text="bdWoz">WOZ value</span>
+            <small id="wozCapPill" class="cap-badge" hidden data-text="wozCapBadge">33% cap</small>
+          </span>
+          <strong id="valWoz" class="num" dir="ltr">0</strong>
+        </div>
+        <div class="bd-cell">
+          <span data-text="bdEnergy">Energy label</span>
+          <strong id="valEnergy" class="num" dir="ltr">0</strong>
+        </div>
+        <div class="bd-cell">
+          <span data-text="bdAmenities">Kit / Bath / Out</span>
+          <strong id="valAmenities" class="num" dir="ltr">0</strong>
+        </div>
+      </div>
+
+      <div class="action-row">
+        <button id="share" type="button" class="btn-primary">
+          <svg class="btn-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98"/></svg>
+          <span data-text="share">Share result</span>
+        </button>
+        <button id="copySummary" type="button" class="btn-secondary">
+          <svg class="btn-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+          <span data-text="copySummary">Copy breakdown</span>
+        </button>
+        <button id="resetBtn" type="button" class="btn-ghost" data-text="reset">Reset</button>
+      </div>
+      <p id="disclaimerShort" class="disclaimer" data-text="disclaimerShort"></p>
+    </section>
+
+    <section class="card controls-card">
+      <div class="top-control-row">
+        <div class="field">
+          <span class="label" data-text="dwellingLabel">Dwelling type</span>
+          <div class="mode-row" role="group">
+            <button type="button" class="mode-btn" data-dwelling="apartment" data-text="typeApartment">Apartment</button>
+            <button type="button" class="mode-btn" data-dwelling="house" data-text="typeHouse">House</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="askedRent" class="label" data-text="askedRentLabel">Current / asked basic rent (€/mo)</label>
+          <div class="stepper">
+            <button id="rentDown" type="button" aria-label="-50">−50</button>
+            <input id="askedRent" type="number" inputmode="numeric" min="0" max="10000" step="25" value="1450">
+            <button id="rentUp" type="button" aria-label="+50">+50</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="num-grid">
+        <div class="field">
+          <label for="area" class="label" data-text="areaLabel">Living area (m²)</label>
+          <div class="stepper">
+            <button id="areaDown" type="button" aria-label="-2">−2</button>
+            <input id="area" type="number" inputmode="numeric" min="12" max="300" step="1" value="58">
+            <button id="areaUp" type="button" aria-label="+2">+2</button>
+          </div>
+          <input id="areaRange" type="range" min="15" max="160" step="1" value="58" aria-label="Living area slider">
+        </div>
+
+        <div class="field">
+          <label for="woz" class="label" data-text="wozLabel">WOZ value (€)</label>
+          <div class="stepper">
+            <button id="wozDown" type="button" aria-label="-10k">−10k</button>
+            <input id="woz" type="number" inputmode="numeric" min="50000" max="2500000" step="5000" value="340000">
+            <button id="wozUp" type="button" aria-label="+10k">+10k</button>
+          </div>
+          <input id="wozRange" type="range" min="100000" max="900000" step="5000" value="340000" aria-label="WOZ value slider">
+        </div>
+      </div>
+
+      <div class="field">
+        <span class="label" data-text="energyLabel">Energy label (A++++ to G)</span>
+        <div class="energy-grid" role="group">
+          <button type="button" class="energy-btn" data-energy="A++++">A++++</button>
+          <button type="button" class="energy-btn" data-energy="A+++">A+++</button>
+          <button type="button" class="energy-btn" data-energy="A++">A++</button>
+          <button type="button" class="energy-btn" data-energy="A+">A+</button>
+          <button type="button" class="energy-btn" data-energy="A">A</button>
+          <button type="button" class="energy-btn" data-energy="B">B</button>
+          <button type="button" class="energy-btn" data-energy="C">C</button>
+          <button type="button" class="energy-btn" data-energy="D">D</button>
+          <button type="button" class="energy-btn" data-energy="E">E</button>
+          <button type="button" class="energy-btn" data-energy="F">F</button>
+          <button type="button" class="energy-btn" data-energy="G">G</button>
+        </div>
+      </div>
+
+      <div class="tier-stack">
+        <div class="field">
+          <span class="label" data-text="kitchenLabel">Kitchen</span>
+          <div class="tier-row cols-4" role="group">
+            <button type="button" class="tier-btn" data-kitchen="basic" data-text="kitBasic">Basic</button>
+            <button type="button" class="tier-btn" data-kitchen="standard" data-text="kitStandard">Standard</button>
+            <button type="button" class="tier-btn" data-kitchen="modern" data-text="kitModern">Modern</button>
+            <button type="button" class="tier-btn" data-kitchen="luxury" data-text="kitLuxury">Luxury</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <span class="label" data-text="bathLabel">Bathroom / WC</span>
+          <div class="tier-row cols-3" role="group">
+            <button type="button" class="tier-btn" data-bath="basic" data-text="bathBasic">Basic</button>
+            <button type="button" class="tier-btn" data-bath="standard" data-text="bathStandard">Standard</button>
+            <button type="button" class="tier-btn" data-bath="luxury" data-text="bathLuxury">Upgraded</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <span class="label" data-text="outdoorLabel">Outdoor space</span>
+          <div class="tier-row cols-4" role="group">
+            <button type="button" class="tier-btn" data-outdoor="none" data-text="outNone">None</button>
+            <button type="button" class="tier-btn" data-outdoor="balcony" data-text="outBalcony">Balcony</button>
+            <button type="button" class="tier-btn" data-outdoor="terrace" data-text="outTerrace">Terrace</button>
+            <button type="button" class="tier-btn" data-outdoor="garden" data-text="outGarden">Garden</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <dialog aria-labelledby="guide">
+    <form method="dialog">
+      <h2 id="guide" data-text="help">Help &amp; Rules</h2>
+      <button id="close" aria-label="Close">×</button>
+    </form>
+
+    <section class="help-section">
+      <h3 data-text="yearHeading">WWS Indexation Year</h3>
+      <div class="rule-list" role="group">
+        <button type="button" class="rule-btn" data-year="2026" data-text="year2026">2026 (from 1 Jan 2026)</button>
+        <button type="button" class="rule-btn" data-year="2025" data-text="year2025">2025 (2025 scale)</button>
+      </div>
+      <p data-text="yearNote"></p>
+    </section>
+
+    <section class="help-section">
+      <h3 data-text="regionHeading">Applicable Region, Sources &amp; Disclaimer</h3>
+      <p data-text="regionNotice"></p>
+    </section>
+
+    <!-- web:install -->
+    <button id="update" type="button" data-text="checkUpdate" hidden>Check for updates and install</button>
+    <p data-text="browserUpdates"></p>
+    <span id="updateStatus" role="status"></span>
+    <a id="offline" href="./offline.html" download="nl-huurprijs.html">
+      <span data-text="download">Download offline HTML</span> <small dir="ltr">Ctrl+S · ⌘S</small>
+    </a>
+    <p data-text="downloadHelp"></p>
+    <details id="versions">
+      <summary data-text="pastTitle">Version history</summary>
+      <div class="current-version"><span data-text="pastCurrent">Current version</span> <bdi id="activeVersion" dir="ltr"></bdi></div>
+      <p data-text="pastHint"></p>
+      <p id="versionNotice" role="status" hidden></p>
+      <ul id="pastVersions"></ul>
+      <button id="allVersions" type="button" data-text="pastAll" hidden>Show all versions</button>
+    </details>
+    <h3>iPhone / iPad</h3>
+    <p data-text="installApple"></p>
+    <h3>Android</h3>
+    <p data-text="installAndroid"></p>
+    <!-- /web:install -->
+
+    <footer>
+      <p data-text="author"></p>
+      <div class="footer-links">
+        <a id="moreApps" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-text="moreApps">More apps by TaiOne ↗</a>
+        <a id="feedback" href="https://peterkuo.github.io/webApps/feedback/?app=nl-huurprijs&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedback">Report issue / suggestion / wish</a>
+        <a href="./LICENSE" dir="ltr">© 2026 TaiOne · MIT License</a>
+      </div>
+    </footer>
+  </dialog>
+
+  <div id="toast" popover="manual" role="status" aria-live="polite">
+    <span id="toastText"></span>
+    <button id="undoBtn" type="button" hidden data-text="undo">Undo</button>
+  </div>
+</body>
+</html>
