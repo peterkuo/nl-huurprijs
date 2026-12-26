@@ -51,3 +51,11 @@ node C:\projects\webApp\webapp-kit\tools\stability-smoke.mjs nl-huurprijs
 ## 已知限制與下一步
 - 簡化廚衛與戶外空間為分級選項（基本／標準／現代／豪華），未逐條展開如流理台公分數或單一設備明細；正式裁定須以 Huurcommissie 官方 Huurprijscheck 為準。
 - 轉正（移除 `Beta` 標記）前須補齊全 18 語系 UI（依 `languages.md` (A) 類正式版要求）並通過 5 角色黑盒假人驗貨（Persona QA）。
+
+## GitHub 發布紀錄（GH 發布員）
+- **發布時間**：2026-12-26T21:09:36.725Z
+- **GitHub 儲存庫**：https://github.com/peterkuo/nl-huurprijs（Public，分支 `main`）
+- **Pages 來源**：`main` 根目錄（`/`）
+- **正式網址**：https://peterkuo.github.io/nl-huurprijs/
+- **發布版號**：v001
+- **公關佇列**：已透過 `publish-app.mjs nl-huurprijs --sync --queue` 投遞至 `webApps` 待合批收錄。
