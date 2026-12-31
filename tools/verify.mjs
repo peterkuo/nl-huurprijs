@@ -428,3 +428,111 @@ test('interactive controls with ids in index.html are wired in scripts', () => {
     assert.ok(wired, `Orphan <${tag} id="${id}"> in index.html is never referenced by any script`);
   }
 });
+
+test('calculator-kit single-engine parity: 2026 half-cent fixes and LAW-SPEC boundaries', () => {
+  const ck = createRequire(import.meta.url)('../calc-kit.js');
+  const desc = createRequire(import.meta.url)('../calc-descriptor.js');
+  assert.equal(desc.id, 'nl-huurprijs');
+  assert.equal(desc.LAW_META.reviewDue, '2027-01-01');
+  assert.equal(calc.LAW_META.reviewDue, '2027-01-01');
+  assert.equal(typeof ck.createCalculatorEngine, 'function');
+
+  // All 8 exact .5-cent interpolation cases in 2026 must round HALF_UP accurately.
+  const exactHalfCents2026 = { 3: 17.12, 7: 39.94, 13: 74.17, 15: 85.58, 23: 131.22, 39: 222.50, 42: 241.62, 50: 295.28 };
+  for (const [pts, expected] of Object.entries(exactHalfCents2026)) {
+    assert.equal(calc.interpolateMaxRent(Number(pts), calc.YEAR_RULES['2026']), expected, `2026 ${pts} pts`);
+  }
+
+  // Exact 186 pts with €1,500 asked rent -> €271.93 excess (LAW-SPEC Case 5)
+  const cap186 = calc.evaluateWWS({
+    year: '2026', dwellingType: 'apartment', areaM2: 89, wozValue: 340000,
+    energyLabel: 'A', kitchenTier: 'modern', bathTier: 'standard', outdoorTier: 'terrace', askedRent: 1500
+  });
+  assert.equal(cap186.totalPoints, 186);
+  assert.equal(cap186.maxRent, 1228.07);
+  assert.equal(cap186.rentDiff, 271.93);
+  assert.equal(cap186.rentStatus, 'over');
+
+  // Exact €0.50 tolerance band (NL-HUURPRIJS-P2-001)
+  const tol = calc.evaluateWWS({
+    year: '2026', dwellingType: 'apartment', areaM2: 58, wozValue: 340000,
+    energyLabel: 'B', kitchenTier: 'standard', bathTier: 'standard', outdoorTier: 'balcony', askedRent: 981
+  });
+  assert.equal(tol.maxRent, 980.98);
+  assert.equal(tol.rentDiff, 0.02);
+  assert.equal(tol.isToleranceBand, true);
+  assert.equal(tol.rentStatus, 'within');
+});
+
+test('calculator-kit strict engine retracts outputs on invalid inputs', () => {
+  const base = {
+    dwellingType: 'apartment', areaM2: '58', wozValue: '340000',
+    energyLabel: 'B', kitchenTier: 'standard', bathTier: 'standard', outdoorTier: 'balcony', askedRent: '1450'
+  };
+  for (const [field, bad] of [['areaM2', '11'], ['areaM2', '301'], ['areaM2', '58.5'], ['wozValue', '49999'], ['askedRent', '-1'], ['askedRent', '10001']]) {
+    const res = calc.engine.evaluate({ ...base, [field]: bad }, { evaluationDate: '2026-06-01' });
+    assert.equal(res.actionsAllowed, false, `${field}=${bad} should retract`);
+    assert.equal(res.snapshot, null);
+  }
+  const cross = calc.engine.evaluate(base, { evaluationDate: '2027-01-01' });
+  assert.equal(cross.actionsAllowed, false, 'date outside active ruleSets must fail closed');
+});
+
+test('nl-huurprijs.state.v1 non-destructive migration, rollback mirror and re-upgrade', () => {
+  const ck = createRequire(import.meta.url)('../calc-kit.js');
+  const map = new Map();
+  const adapter = {
+    get: k => (map.has(k) ? map.get(k) : null),
+    set: (k, v) => { map.set(k, String(v)); return true; },
+    remove: k => { map.delete(k); return true; }
+  };
+  const v1Seed = {
+    schemaVersion: 1, year: '2025', dwellingType: 'house', areaM2: 88, wozValue: 410000,
+    energyLabel: 'A+', kitchenTier: 'modern', bathTier: 'luxury', outdoorTier: 'garden', askedRent: 1750
+  };
+  map.set(calc.STORAGE_KEYS.legacyV1, JSON.stringify(v1Seed));
+
+  const store = ck.createRevisionSafeStorage({
+    appId: 'nl-huurprijs',
+    legacyKey: calc.STORAGE_KEYS.legacyV1,
+    v2Key: calc.STORAGE_KEYS.stateV2,
+    defaultState: { ...calc.DEFAULT_STATE, schemaVersion: 2 },
+    validateV2: calc.isValidStateV2,
+    transformV1ToV2: calc.transformV1ToV2,
+    projectV2ToV1: calc.projectV2ToV1,
+    adapter
+  });
+
+  // 1. Upgrade v1 -> v2 preserving every field
+  const loaded = store.load();
+  assert.equal(loaded.status, 'migrated-v1-to-v2');
+  assert.equal(loaded.state.year, '2025');
+  assert.equal(loaded.state.areaM2, 88);
+  assert.equal(loaded.state.askedRent, 1750);
+
+  // 2. Edit in v2 & verify lossless mirror to v1
+  const edited = { ...loaded.state, year: '2026', askedRent: 1825, schemaVersion: 2 };
+  const saved = store.save(edited);
+  assert.equal(saved.saved, true);
+  assert.equal(saved.mirrorState, 'synchronized');
+  assert.equal(JSON.parse(map.get(calc.STORAGE_KEYS.legacyV1)).askedRent, 1825);
+
+  // 3. Simulate rollback to v1 + edit while on v1 -> re-upgrade to v2
+  map.delete(calc.STORAGE_KEYS.stateV2);
+  const v1Rolled = JSON.parse(map.get(calc.STORAGE_KEYS.legacyV1));
+  v1Rolled.areaM2 = 92;
+  map.set(calc.STORAGE_KEYS.legacyV1, JSON.stringify(v1Rolled));
+  const reupgraded = store.load();
+  assert.equal(reupgraded.status, 'migrated-v1-to-v2');
+  assert.equal(reupgraded.state.areaM2, 92);
+  assert.equal(reupgraded.state.askedRent, 1825);
+});
+
+test('calc-kit.js and calc-descriptor.js are precached in sw.js and inlined in offline.html', () => {
+  const sw = read('sw.js');
+  assert.ok(sw.includes("'./calc-kit.js'"));
+  assert.ok(sw.includes("'./calc-descriptor.js'"));
+  const offline = read('offline.html');
+  assert.ok(offline.includes('root.CalculatorKit = CalculatorKit'));
+  assert.ok(offline.includes('root.CalculatorDescriptor = descriptor'));
+});

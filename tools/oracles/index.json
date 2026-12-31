@@ -1,0 +1,804 @@
+{
+  "schemaVersion": "1.0.0",
+  "appId": "nl-huurprijs",
+  "cases": [
+    {
+      "id": "NL-WWS-2026-DEFAULT-MID-150",
+      "kind": "normal",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "nl-wws-2026",
+      "evaluationDate": "2026-06-01",
+      "sourceRefs": [
+        "S1",
+        "S2",
+        "docs/LAW-SPEC.md"
+      ],
+      "input": {
+        "dwellingType": "apartment",
+        "areaM2": "58",
+        "wozValue": "340000",
+        "energyLabel": "B",
+        "kitchenTier": "standard",
+        "bathTier": "standard",
+        "outdoorTier": "balcony",
+        "askedRent": "1450"
+      },
+      "expected": {
+        "areaPts": "58",
+        "energyPts": "30",
+        "amenitiesPts": "20",
+        "nonWozPts": "108",
+        "wozCapApplied": false,
+        "wozPtsTenths": "419",
+        "totalRawTenths": "1499",
+        "totalPoints": "150",
+        "sector": "mid",
+        "isRegulated": true,
+        "maxRentCents": "98098",
+        "rentDiffCents": "46902",
+        "isToleranceBand": false,
+        "rentStatus": "over"
+      },
+      "derivation": [
+        "nonWozPts = 58 (area) + 30 (apt label B) + 7 (std kit) + 11 (std bath) + 2 (balcony) = 108",
+        "wozRaw = 340000/16954 + (340000/58)/268 = 20.05426448 + 21.87274833 = 41.92701281 -> 41.9",
+        "uncapped = 149.927 < 186.5 -> wozCapApplied = false; totalPoints = round(149.927) = 150 (mid-rent 144..186)",
+        "maxRentCents = 93293 + round_half_up((150 - 143) * (122807 - 93293) / (186 - 143)) = 93293 + 4805 = 98098 (€980.98)",
+        "rentDiffCents = 145000 - 98098 = 46902 (€469.02 > €0.50 tolerance -> over)"
+      ]
+    },
+    {
+      "id": "NL-WWS-2026-BOUNDARY-143-SOCIAL",
+      "kind": "boundary",
+      "origin": "official-example",
+      "ruleVersion": "nl-wws-2026",
+      "evaluationDate": "2026-06-01",
+      "sourceRefs": [
+        "S1",
+        "S2",
+        "docs/LAW-SPEC.md#Case-1"
+      ],
+      "input": {
+        "dwellingType": "apartment",
+        "areaM2": "69",
+        "wozValue": "210000",
+        "energyLabel": "B",
+        "kitchenTier": "standard",
+        "bathTier": "standard",
+        "outdoorTier": "balcony",
+        "askedRent": "933"
+      },
+      "expected": {
+        "nonWozPts": "119",
+        "wozCapApplied": false,
+        "totalPoints": "143",
+        "sector": "social",
+        "isRegulated": true,
+        "maxRentCents": "93293",
+        "rentDiffCents": "7",
+        "isToleranceBand": true,
+        "rentStatus": "within"
+      },
+      "derivation": [
+        "nonWozPts = 69 + 30 + 7 + 11 + 2 = 119",
+        "wozRaw = 210000/16954 + 210000/(69*268) = 12.38645747 + 11.35626217 = 23.74271964",
+        "totalPoints = round(142.7427) = 143 -> social rent ceiling (S1: €932.93)",
+        "asked €933.00 - €932.93 = +€0.07 (within €0.50 tolerance band)"
+      ]
+    },
+    {
+      "id": "NL-WWS-2026-BOUNDARY-144-MID",
+      "kind": "boundary",
+      "origin": "official-example",
+      "ruleVersion": "nl-wws-2026",
+      "evaluationDate": "2026-06-01",
+      "sourceRefs": [
+        "S1",
+        "S2",
+        "docs/LAW-SPEC.md#Case-2"
+      ],
+      "input": {
+        "dwellingType": "apartment",
+        "areaM2": "70",
+        "wozValue": "210000",
+        "energyLabel": "B",
+        "kitchenTier": "standard",
+        "bathTier": "standard",
+        "outdoorTier": "balcony",
+        "askedRent": "940"
+      },
+      "expected": {
+        "nonWozPts": "120",
+        "wozCapApplied": false,
+        "totalPoints": "144",
+        "sector": "mid",
+        "isRegulated": true,
+        "maxRentCents": "93979",
+        "rentDiffCents": "21",
+        "isToleranceBand": true,
+        "rentStatus": "within"
+      },
+      "derivation": [
+        "nonWozPts = 70 + 30 + 7 + 11 + 2 = 120",
+        "wozRaw = 210000/16954 + 210000/(70*268) = 12.38645747 + 11.19402985 = 23.58048732",
+        "totalPoints = round(143.5805) = 144 -> regulated mid-rent lower boundary",
+        "maxRentCents = 93293 + round_half_up(1 * 29514 / 43) = 93293 + 686 = 93979 (€939.79)"
+      ]
+    },
+    {
+      "id": "NL-WWS-2026-BOUNDARY-186-EXCESS-1500",
+      "kind": "boundary",
+      "origin": "official-example",
+      "ruleVersion": "nl-wws-2026",
+      "evaluationDate": "2026-06-01",
+      "sourceRefs": [
+        "S1",
+        "S2",
+        "docs/LAW-SPEC.md#Case-3",
+        "docs/LAW-SPEC.md#Case-5"
+      ],
+      "input": {
+        "dwellingType": "apartment",
+        "areaM2": "89",
+        "wozValue": "340000",
+        "energyLabel": "A",
+        "kitchenTier": "modern",
+        "bathTier": "standard",
+        "outdoorTier": "terrace",
+        "askedRent": "1500"
+      },
+      "expected": {
+        "nonWozPts": "152",
+        "wozCapApplied": false,
+        "totalPoints": "186",
+        "sector": "mid",
+        "isRegulated": true,
+        "maxRentCents": "122807",
+        "rentDiffCents": "27193",
+        "isToleranceBand": false,
+        "rentStatus": "over"
+      },
+      "derivation": [
+        "nonWozPts = 89 + 37 (apt A) + 11 (modern) + 11 (std) + 4 (terrace) = 152",
+        "wozRaw = 340000/16954 + 340000/(89*268) = 20.05426448 + 14.25456985 = 34.30883433",
+        "totalPoints = round(186.3088) = 186 -> mid-rent top boundary (S1: €1,228.07)",
+        "asked €1,500.00 - €1,228.07 = €271.93 excess (LAW-SPEC Case 5)"
+      ]
+    },
+    {
+      "id": "NL-WWS-2026-BOUNDARY-187-FREE",
+      "kind": "boundary",
+      "origin": "official-example",
+      "ruleVersion": "nl-wws-2026",
+      "evaluationDate": "2026-06-01",
+      "sourceRefs": [
+        "S1",
+        "S2",
+        "docs/LAW-SPEC.md#Case-4"
+      ],
+      "input": {
+        "dwellingType": "apartment",
+        "areaM2": "90",
+        "wozValue": "340000",
+        "energyLabel": "A",
+        "kitchenTier": "modern",
+        "bathTier": "standard",
+        "outdoorTier": "terrace",
+        "askedRent": "2000"
+      },
+      "expected": {
+        "nonWozPts": "153",
+        "wozCapApplied": false,
+        "totalPoints": "187",
+        "sector": "free",
+        "isRegulated": false,
+        "maxRentCents": "0",
+        "rentDiffCents": "0",
+        "isToleranceBand": false,
+        "rentStatus": "free"
+      },
+      "derivation": [
+        "nonWozPts = 90 + 37 + 11 + 11 + 4 = 153",
+        "wozRaw = 340000/16954 + 340000/(90*268) = 20.05426448 + 14.09618574 = 34.15045022",
+        "totalPoints = round(187.1505) = 187 -> free sector (unregulated)"
+      ]
+    },
+    {
+      "id": "NL-WWS-2026-WOZ-CAP-APPLIED",
+      "kind": "boundary",
+      "origin": "historical-regression",
+      "ruleVersion": "nl-wws-2026",
+      "evaluationDate": "2026-06-01",
+      "sourceRefs": [
+        "S2",
+        "tools/verify.mjs"
+      ],
+      "input": {
+        "dwellingType": "apartment",
+        "areaM2": "70",
+        "wozValue": "850000",
+        "energyLabel": "B",
+        "kitchenTier": "standard",
+        "bathTier": "standard",
+        "outdoorTier": "balcony",
+        "askedRent": "1600"
+      },
+      "expected": {
+        "nonWozPts": "120",
+        "wozCapApplied": true,
+        "wozPtsTenths": "600",
+        "totalRawTenths": "1800",
+        "totalPoints": "180",
+        "sector": "mid",
+        "isRegulated": true,
+        "maxRentCents": "118689",
+        "rentDiffCents": "41311",
+        "rentStatus": "over"
+      },
+      "derivation": [
+        "nonWozPts = 70 + 30 + 20 = 120; wozRaw = 850000/16954 + 850000/(70*268) = 95.44485",
+        "uncapped = 215.44 >= 186.5 AND 3 * 95.44 = 286.33 > 215.44 -> 33% WOZ-cap triggers",
+        "wozPts = 120 / 2 = 60.0; totalPoints = 180 (mid-rent regulated)",
+        "maxRentCents = 93293 + round_half_up(37 * 29514 / 43) = 93293 + 25396 = 118689 (€1,186.89)"
+      ]
+    },
+    {
+      "id": "NL-WWS-2026-TOLERANCE-BAND",
+      "kind": "boundary",
+      "origin": "historical-regression",
+      "ruleVersion": "nl-wws-2026",
+      "evaluationDate": "2026-06-01",
+      "sourceRefs": [
+        "NL-HUURPRIJS-P2-001",
+        "docs/HANDOFF.md"
+      ],
+      "input": {
+        "dwellingType": "apartment",
+        "areaM2": "58",
+        "wozValue": "340000",
+        "energyLabel": "B",
+        "kitchenTier": "standard",
+        "bathTier": "standard",
+        "outdoorTier": "balcony",
+        "askedRent": "981"
+      },
+      "expected": {
+        "totalPoints": "150",
+        "maxRentCents": "98098",
+        "rentDiffCents": "2",
+        "isToleranceBand": true,
+        "rentStatus": "within"
+      },
+      "derivation": [
+        "Same dwelling as default (150 pts, max €980.98)",
+        "asked €981.00 - €980.98 = +€0.02 (0 < diff <= €0.50 -> within tolerance band)"
+      ]
+    },
+    {
+      "id": "NL-WWS-2026-OVER-TOLERANCE",
+      "kind": "boundary",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "nl-wws-2026",
+      "evaluationDate": "2026-06-01",
+      "sourceRefs": [
+        "NL-HUURPRIJS-P2-001",
+        "S1"
+      ],
+      "input": {
+        "dwellingType": "apartment",
+        "areaM2": "69",
+        "wozValue": "210000",
+        "energyLabel": "B",
+        "kitchenTier": "standard",
+        "bathTier": "standard",
+        "outdoorTier": "balcony",
+        "askedRent": "934"
+      },
+      "expected": {
+        "totalPoints": "143",
+        "maxRentCents": "93293",
+        "rentDiffCents": "107",
+        "isToleranceBand": false,
+        "rentStatus": "over"
+      },
+      "derivation": [
+        "143 pts -> max €932.93",
+        "asked €934.00 - €932.93 = +€1.07 (> €0.50 tolerance -> over)"
+      ]
+    },
+    {
+      "id": "NL-WWS-2026-MIN-WOZ-FLOOR",
+      "kind": "boundary",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "nl-wws-2026",
+      "evaluationDate": "2026-06-01",
+      "sourceRefs": [
+        "S2",
+        "docs/HANDOFF.md"
+      ],
+      "input": {
+        "dwellingType": "apartment",
+        "areaM2": "40",
+        "wozValue": "50000",
+        "energyLabel": "G",
+        "kitchenTier": "basic",
+        "bathTier": "basic",
+        "outdoorTier": "none",
+        "askedRent": "300"
+      },
+      "expected": {
+        "nonWozPts": "36",
+        "energyPts": "-15",
+        "wozCapApplied": false,
+        "wozPtsTenths": "131",
+        "totalPoints": "49",
+        "sector": "social",
+        "isRegulated": true,
+        "maxRentCents": "28857",
+        "rentDiffCents": "1143",
+        "rentStatus": "over"
+      },
+      "derivation": [
+        "nonWozPts = max(0, 40 - 15 + 4 + 7 + 0) = 36",
+        "WOZ €50,000 < minWoz €85,806 -> floored to €85,806",
+        "wozRaw = 85806/16954 + 85806/(40*268) = 5.06110652 + 8.00429104 = 13.06539757 -> 13.1",
+        "totalPoints = 36 + round(13.0654) = 49 (social); maxRentCents = 22820 + round_half_up(9 * 26830 / 40) = 22820 + 6037 = 28857"
+      ]
+    },
+    {
+      "id": "NL-WWS-2026-HOUSE-FREE",
+      "kind": "normal",
+      "origin": "historical-regression",
+      "ruleVersion": "nl-wws-2026",
+      "evaluationDate": "2026-06-01",
+      "sourceRefs": [
+        "S1",
+        "tools/verify.mjs"
+      ],
+      "input": {
+        "dwellingType": "house",
+        "areaM2": "115",
+        "wozValue": "480000",
+        "energyLabel": "A++",
+        "kitchenTier": "luxury",
+        "bathTier": "luxury",
+        "outdoorTier": "garden",
+        "askedRent": "2100"
+      },
+      "expected": {
+        "energyPts": "52",
+        "amenitiesPts": "36",
+        "nonWozPts": "203",
+        "wozCapApplied": false,
+        "sector": "free",
+        "isRegulated": false,
+        "maxRentCents": "0",
+        "rentStatus": "free"
+      },
+      "derivation": [
+        "House energy label A++ = 52 pts (vs apartment 48 pts)",
+        "amenities = 14 (luxury kit) + 15 (luxury bath) + 7 (garden) = 36",
+        "nonWozPts = 115 + 52 + 36 = 203 >= 187 -> free sector, unregulated"
+      ]
+    },
+    {
+      "id": "NL-WWS-2025-BOUNDARY-143-SOCIAL",
+      "kind": "boundary",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "nl-wws-2025",
+      "evaluationDate": "2025-06-01",
+      "sourceRefs": [
+        "S2",
+        "docs/HANDOFF.md"
+      ],
+      "input": {
+        "dwellingType": "apartment",
+        "areaM2": "66",
+        "wozValue": "210000",
+        "energyLabel": "B",
+        "kitchenTier": "standard",
+        "bathTier": "standard",
+        "outdoorTier": "balcony",
+        "askedRent": "900"
+      },
+      "expected": {
+        "nonWozPts": "116",
+        "totalPoints": "143",
+        "sector": "social",
+        "isRegulated": true,
+        "maxRentCents": "90007",
+        "rentDiffCents": "-7",
+        "isToleranceBand": false,
+        "rentStatus": "within"
+      },
+      "derivation": [
+        "2025 ruleSet: nonWozPts = 66 + 30 + 20 = 116",
+        "wozRaw = 210000/15329 + 210000/(66*242) = 13.69952378 + 13.14800902 = 26.84753279",
+        "totalPoints = 116 + round(26.8475) = 143 -> 2025 social max €900.07"
+      ]
+    },
+    {
+      "id": "NL-WWS-2025-BOUNDARY-186-MID",
+      "kind": "boundary",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "nl-wws-2025",
+      "evaluationDate": "2025-06-01",
+      "sourceRefs": [
+        "S2",
+        "docs/HANDOFF.md"
+      ],
+      "input": {
+        "dwellingType": "apartment",
+        "areaM2": "84",
+        "wozValue": "340000",
+        "energyLabel": "A",
+        "kitchenTier": "modern",
+        "bathTier": "standard",
+        "outdoorTier": "terrace",
+        "askedRent": "1200"
+      },
+      "expected": {
+        "nonWozPts": "147",
+        "wozCapApplied": false,
+        "totalPoints": "186",
+        "sector": "mid",
+        "isRegulated": true,
+        "maxRentCents": "118482",
+        "rentDiffCents": "1518",
+        "rentStatus": "over"
+      },
+      "derivation": [
+        "2025 ruleSet: nonWozPts = 84 + 37 + 11 + 11 + 4 = 147",
+        "wozRaw = 340000/15329 + 340000/(84*242) = 22.18018136 + 16.72569854 = 38.90587990",
+        "totalPoints = 147 + round(38.9059) = 186 -> 2025 mid-rent ceiling €1,184.82",
+        "asked €1,200.00 - €1,184.82 = €15.18 excess (> €0.50 tolerance -> over)"
+      ]
+    },
+    {
+      "id": "NL-WWS-2026-HALF-CENT-42PTS",
+      "kind": "regression",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "nl-wws-2026",
+      "evaluationDate": "2026-06-01",
+      "sourceRefs": [
+        "CALCULATOR-KIT-MIGRATION-DIFF",
+        "S1"
+      ],
+      "input": {
+        "dwellingType": "house",
+        "areaM2": "12",
+        "wozValue": "2500000",
+        "energyLabel": "E",
+        "kitchenTier": "modern",
+        "bathTier": "basic",
+        "outdoorTier": "balcony",
+        "askedRent": "250"
+      },
+      "expected": {
+        "nonWozPts": "28",
+        "wozCapApplied": true,
+        "totalPoints": "42",
+        "sector": "social",
+        "isRegulated": true,
+        "maxRentCents": "24162",
+        "rentDiffCents": "838",
+        "rentStatus": "over"
+      },
+      "derivation": [
+        "nonWozPts = 12 - 4 + 11 + 7 + 2 = 28; WOZ capped at 14.0 -> totalPoints = 42",
+        "Exact rational interpolation: 22820 + (42 - 40) * (49650 - 22820) / (80 - 40) = 22820 + 53660 / 40 = 24161.5 cents",
+        "HALF_UP rounds 24161.5 to 24162 cents (€241.62), correcting legacy IEEE-754 drift (24161 cents)"
+      ]
+    },
+    {
+      "id": "NL-WWS-2026-HALF-CENT-50PTS",
+      "kind": "regression",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "nl-wws-2026",
+      "evaluationDate": "2026-06-01",
+      "sourceRefs": [
+        "CALCULATOR-KIT-MIGRATION-DIFF",
+        "S1"
+      ],
+      "input": {
+        "dwellingType": "house",
+        "areaM2": "15",
+        "wozValue": "1949923",
+        "energyLabel": "G",
+        "kitchenTier": "modern",
+        "bathTier": "luxury",
+        "outdoorTier": "garden",
+        "askedRent": "8896"
+      },
+      "expected": {
+        "nonWozPts": "33",
+        "wozCapApplied": true,
+        "totalPoints": "50",
+        "sector": "social",
+        "isRegulated": true,
+        "maxRentCents": "29528",
+        "rentDiffCents": "860072",
+        "rentStatus": "over"
+      },
+      "derivation": [
+        "nonWozPts = 15 - 15 + 11 + 15 + 7 = 33; WOZ capped at 16.5 -> totalPoints = round(49.5) = 50",
+        "Exact rational interpolation: 22820 + (50 - 40) * (49650 - 22820) / (80 - 40) = 22820 + 6707.5 = 29527.5 cents",
+        "HALF_UP rounds 29527.5 to 29528 cents (€295.28), correcting legacy IEEE-754 drift (29527 cents)"
+      ]
+    }
+  ],
+  "r230Probes": {
+    "amount": {
+      "basis": "NL-WWS-AMOUNT-001: Whole non-negative EUR integer inputs up to 2,500,000 with strict grouping and decimal rejection",
+      "digits": 0,
+      "decimal": ".",
+      "allowGrouping": true,
+      "allowSpaceGrouping": false,
+      "signed": false,
+      "empty": null,
+      "zero": 0,
+      "max": "2500000",
+      "grouped": [
+        "340,000",
+        340000
+      ],
+      "extra": [
+        [
+          "340000.50",
+          null
+        ],
+        [
+          "340000,50",
+          null
+        ],
+        [
+          "1,23",
+          null
+        ],
+        [
+          "-1",
+          null
+        ],
+        [
+          "2500000",
+          2500000
+        ],
+        [
+          "2500001",
+          null
+        ]
+      ]
+    },
+    "fields": {
+      "areaField": {
+        "basis": "NL-WWS-FIELD-AREA-001: Living area outside 12..300 m2 retracts totalPoints and recovers cleanly",
+        "field": "areaM2",
+        "outputId": "totalPoints",
+        "valid": [
+          "58",
+          150
+        ],
+        "cases": [
+          [
+            "",
+            null
+          ],
+          [
+            "11",
+            null
+          ],
+          [
+            "301",
+            null
+          ],
+          [
+            "58.5",
+            null
+          ],
+          [
+            "-10",
+            null
+          ],
+          [
+            "12",
+            93
+          ],
+          [
+            "58",
+            150
+          ]
+        ]
+      },
+      "wozField": {
+        "basis": "NL-WWS-FIELD-WOZ-001: WOZ outside 50,000..2,500,000 EUR retracts maxRentCents and recovers cleanly",
+        "field": "wozValue",
+        "outputId": "totalPoints",
+        "valid": [
+          "340000",
+          150
+        ],
+        "cases": [
+          [
+            "",
+            null
+          ],
+          [
+            "49999",
+            null
+          ],
+          [
+            "2500001",
+            null
+          ],
+          [
+            "340000.5",
+            null
+          ],
+          [
+            "-1",
+            null
+          ],
+          [
+            "50000",
+            119
+          ],
+          [
+            "340000",
+            150
+          ]
+        ]
+      },
+      "askedRentField": {
+        "basis": "NL-WWS-FIELD-RENT-001: Asked rent outside 0..10,000 EUR retracts rentDiffCents and recovers cleanly",
+        "field": "askedRent",
+        "outputId": "rentDiffCents",
+        "valid": [
+          "1450",
+          46902
+        ],
+        "cases": [
+          [
+            "",
+            null
+          ],
+          [
+            "-1",
+            null
+          ],
+          [
+            "10001",
+            null
+          ],
+          [
+            "1450.5",
+            null
+          ],
+          [
+            "0",
+            -98098
+          ],
+          [
+            "1450",
+            46902
+          ]
+        ]
+      }
+    },
+    "boundaries": {
+      "sector143To144": {
+        "basis": "NL-WWS-BOUNDARY-143-144: 2026 Social rent (<=143 pts, €932.93) vs regulated Mid-rent (>=144 pts)",
+        "field": "areaM2",
+        "outputId": "sector",
+        "before": [
+          {
+            "areaM2": "68",
+            "wozValue": "210000",
+            "energyLabel": "B",
+            "kitchenTier": "standard",
+            "bathTier": "standard",
+            "outdoorTier": "balcony"
+          },
+          "social"
+        ],
+        "at": [
+          {
+            "areaM2": "69",
+            "wozValue": "210000",
+            "energyLabel": "B",
+            "kitchenTier": "standard",
+            "bathTier": "standard",
+            "outdoorTier": "balcony"
+          },
+          "social"
+        ],
+        "after": [
+          {
+            "areaM2": "70",
+            "wozValue": "210000",
+            "energyLabel": "B",
+            "kitchenTier": "standard",
+            "bathTier": "standard",
+            "outdoorTier": "balcony"
+          },
+          "mid"
+        ]
+      },
+      "sector186To187": {
+        "basis": "NL-WWS-BOUNDARY-186-187: 2026 regulated Mid-rent (<=186 pts, €1,228.07) vs Free sector (>=187 pts)",
+        "field": "areaM2",
+        "outputId": "sector",
+        "before": [
+          {
+            "areaM2": "88",
+            "wozValue": "340000",
+            "energyLabel": "A",
+            "kitchenTier": "modern",
+            "bathTier": "standard",
+            "outdoorTier": "terrace"
+          },
+          "mid"
+        ],
+        "at": [
+          {
+            "areaM2": "89",
+            "wozValue": "340000",
+            "energyLabel": "A",
+            "kitchenTier": "modern",
+            "bathTier": "standard",
+            "outdoorTier": "terrace"
+          },
+          "mid"
+        ],
+        "after": [
+          {
+            "areaM2": "90",
+            "wozValue": "340000",
+            "energyLabel": "A",
+            "kitchenTier": "modern",
+            "bathTier": "standard",
+            "outdoorTier": "terrace"
+          },
+          "free"
+        ]
+      },
+      "wozCap33Percent": {
+        "basis": "NL-WWS-BOUNDARY-WOZ-CAP: High WOZ pushing uncapped >=186.5 with >1/3 share triggers 33% cap (exact threshold €592,226 vs €592,227 at 70m2, B, std/std/balc)",
+        "field": "wozValue",
+        "outputId": "wozCapApplied",
+        "before": [
+          {
+            "areaM2": "70",
+            "wozValue": "592226",
+            "energyLabel": "B",
+            "kitchenTier": "standard",
+            "bathTier": "standard",
+            "outdoorTier": "balcony"
+          },
+          false
+        ],
+        "at": [
+          {
+            "areaM2": "70",
+            "wozValue": "592227",
+            "energyLabel": "B",
+            "kitchenTier": "standard",
+            "bathTier": "standard",
+            "outdoorTier": "balcony"
+          },
+          true
+        ],
+        "after": [
+          {
+            "areaM2": "70",
+            "wozValue": "592228",
+            "energyLabel": "B",
+            "kitchenTier": "standard",
+            "bathTier": "standard",
+            "outdoorTier": "balcony"
+          },
+          true
+        ]
+      }
+    }
+  }
+}

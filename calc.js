@@ -1,189 +1,241 @@
 'use strict';
 
-// Dutch Wet betaalbare huur / WWS (Woningwaarderingsstelsel) constants for independent dwellings.
-const ENERGY_LABELS = Object.freeze([
-  'A++++', 'A+++', 'A++', 'A+', 'A', 'B', 'C', 'D', 'E', 'F', 'G'
-]);
+// Single-engine calc.js backed directly by calculator-kit (calc-kit.js + calc-descriptor.js).
+// Source of truth: tools/calculator-kit/descriptor.json.
+// Preserves 100% of legacy globals and CommonJS exports for app.js & tools/verify.mjs.
+(function (root) {
+  const CK = (typeof module === 'object' && module.exports)
+    ? require('./calc-kit.js')
+    : root.CalculatorKit;
+  const DESC = (typeof module === 'object' && module.exports)
+    ? require('./calc-descriptor.js')
+    : root.CalculatorDescriptor;
 
-const ENERGY_POINTS = Object.freeze({
-  apartment: Object.freeze({
-    'A++++': 58, 'A+++': 53, 'A++': 48, 'A+': 43, 'A': 37,
-    'B': 30, 'C': 15, 'D': 11, 'E': -4, 'F': -9, 'G': -15
-  }),
-  house: Object.freeze({
-    'A++++': 62, 'A+++': 57, 'A++': 52, 'A+': 47, 'A': 41,
-    'B': 34, 'C': 22, 'D': 14, 'E': -4, 'F': -9, 'G': -15
-  })
-});
+  if (!CK || !DESC) {
+    throw new Error('nl-huurprijs: calc-kit.js and calc-descriptor.js must be loaded before calc.js');
+  }
 
-const KITCHEN_TIERS = Object.freeze({
-  basic: 4,
-  standard: 7,
-  modern: 11,
-  luxury: 14
-});
+  const engine = CK.createCalculatorEngine(DESC);
 
-const BATH_TIERS = Object.freeze({
-  basic: 7,
-  standard: 11,
-  luxury: 15
-});
+  const LAW_META = Object.freeze({
+    region: DESC.LAW_META.region,
+    taxYear: DESC.LAW_META.taxYear,
+    effectiveFrom: '2025-01-01',
+    reviewDue: DESC.LAW_META.reviewDue,
+    authority: DESC.LAW_META.authority,
+    officialUrl: 'https://www.huurcommissie.nl/'
+  });
 
-const OUTDOOR_TIERS = Object.freeze({
-  none: 0,
-  balcony: 2,
-  terrace: 4,
-  garden: 7
-});
+  const STORAGE_KEYS = Object.freeze({
+    legacyV1: 'nl-huurprijs.state.v1',
+    stateV2: 'nl-huurprijs.state.v2',
+    lang: 'nl-huurprijs.language'
+  });
 
-const YEAR_RULES = Object.freeze({
-  '2026': Object.freeze({
-    label: '2026',
-    socialMaxPts: 143,
-    socialMaxRent: 932.93,
-    midMaxPts: 186,
-    midMaxRent: 1228.07,
-    wozDivisor: 16954,
-    wozPerM2Divisor: 268,
-    minWoz: 85806,
-    anchors: Object.freeze([
-      [0, 0],
-      [40, 228.20],
-      [80, 496.50],
-      [110, 706.50],
-      [143, 932.93],
-      [186, 1228.07]
-    ])
-  }),
-  '2025': Object.freeze({
-    label: '2025',
-    socialMaxPts: 143,
-    socialMaxRent: 900.07,
-    midMaxPts: 186,
-    midMaxRent: 1184.82,
-    wozDivisor: 15329,
-    wozPerM2Divisor: 242,
-    minWoz: 77584,
-    anchors: Object.freeze([
-      [0, 0],
-      [40, 220.16],
-      [80, 479.02],
-      [110, 681.62],
-      [143, 900.07],
-      [186, 1184.82]
-    ])
-  })
-});
-
-function clamp(n, min, max) {
-  return Math.min(max, Math.max(min, n));
-}
-
-function normalizeInput(raw = {}) {
-  const year = Object.hasOwn(YEAR_RULES, raw.year) ? raw.year : '2026';
-  const dwellingType = raw.dwellingType === 'house' ? 'house' : 'apartment';
-  const areaM2 = Number.isFinite(Number(raw.areaM2)) ? clamp(Math.round(Number(raw.areaM2)), 12, 300) : 58;
-  const wozValue = Number.isFinite(Number(raw.wozValue)) ? clamp(Math.round(Number(raw.wozValue)), 50000, 2500000) : 340000;
-  const energyLabel = ENERGY_LABELS.includes(raw.energyLabel) ? raw.energyLabel : 'B';
-  const kitchenTier = Object.hasOwn(KITCHEN_TIERS, raw.kitchenTier) ? raw.kitchenTier : 'standard';
-  const bathTier = Object.hasOwn(BATH_TIERS, raw.bathTier) ? raw.bathTier : 'standard';
-  const outdoorTier = Object.hasOwn(OUTDOOR_TIERS, raw.outdoorTier) ? raw.outdoorTier : 'balcony';
-  const askedRent = Number.isFinite(Number(raw.askedRent)) ? clamp(Math.round(Number(raw.askedRent)), 0, 10000) : 1450;
-  return {
+  const DEFAULT_STATE = Object.freeze({
     schemaVersion: 1,
-    year,
-    dwellingType,
-    areaM2,
-    wozValue,
-    energyLabel,
-    kitchenTier,
-    bathTier,
-    outdoorTier,
-    askedRent
-  };
-}
+    year: '2026',
+    dwellingType: 'apartment',
+    areaM2: 58,
+    wozValue: 340000,
+    energyLabel: 'B',
+    kitchenTier: 'standard',
+    bathTier: 'standard',
+    outdoorTier: 'balcony',
+    askedRent: 1450
+  });
 
-function interpolateMaxRent(points, rule) {
-  const pts = clamp(points, 0, rule.midMaxPts);
-  const anchors = rule.anchors;
-  for (let i = 1; i < anchors.length; i++) {
-    const [p0, r0] = anchors[i - 1];
-    const [p1, r1] = anchors[i];
-    if (pts <= p1) {
-      const ratio = (pts - p0) / (p1 - p0);
-      return Math.round((r0 + ratio * (r1 - r0)) * 100) / 100;
+  function mapPointTable(table) {
+    const out = {};
+    for (const [k, v] of Object.entries(table)) {
+      out[k] = Number(v.pts);
     }
-  }
-  return rule.midMaxRent;
-}
-
-function evaluateWWS(rawInput = {}) {
-  const config = normalizeInput(rawInput);
-  const rule = YEAR_RULES[config.year];
-
-  const areaPts = config.areaM2;
-  const energyPts = ENERGY_POINTS[config.dwellingType][config.energyLabel];
-  const kitchenPts = KITCHEN_TIERS[config.kitchenTier];
-  const bathPts = BATH_TIERS[config.bathTier];
-  const outdoorPts = OUTDOOR_TIERS[config.outdoorTier];
-  const amenitiesPts = kitchenPts + bathPts + outdoorPts;
-
-  const nonWozPts = Math.max(0, areaPts + energyPts + amenitiesPts);
-  const effectiveWoz = Math.max(config.wozValue, rule.minWoz);
-  const wozRawPts = (effectiveWoz / rule.wozDivisor) + ((effectiveWoz / config.areaM2) / rule.wozPerM2Divisor);
-  const uncappedTotal = nonWozPts + wozRawPts;
-
-  let wozCapApplied = false;
-  let wozPts = wozRawPts;
-  if (Math.round(uncappedTotal) >= rule.midMaxPts + 1 && wozRawPts > uncappedTotal / 3) {
-    wozCapApplied = true;
-    wozPts = nonWozPts / 2;
+    return Object.freeze(out);
   }
 
-  const totalRaw = nonWozPts + wozPts;
-  const totalPoints = Math.max(0, Math.round(totalRaw));
+  const ENERGY_LABELS = Object.freeze([
+    'A++++', 'A+++', 'A++', 'A+', 'A', 'B', 'C', 'D', 'E', 'F', 'G'
+  ]);
 
-  let sector = 'free';
-  if (totalPoints <= rule.socialMaxPts) sector = 'social';
-  else if (totalPoints <= rule.midMaxPts) sector = 'mid';
+  const p2026 = DESC.params.nl2026;
+  const ENERGY_POINTS = Object.freeze({
+    apartment: mapPointTable(p2026.energyPointsApartment),
+    house: mapPointTable(p2026.energyPointsHouse)
+  });
 
-  const isRegulated = sector !== 'free';
-  const maxRent = isRegulated ? interpolateMaxRent(totalPoints, rule) : null;
+  const KITCHEN_TIERS = mapPointTable(p2026.kitchenTiers);
+  const BATH_TIERS = mapPointTable(p2026.bathTiers);
+  const OUTDOOR_TIERS = mapPointTable(p2026.outdoorTiers);
 
-  let rentStatus = 'free';
-  let rentDiff = 0;
-  if (isRegulated) {
-    rentDiff = Math.round((config.askedRent - maxRent) * 100) / 100;
-    rentStatus = rentDiff > 0.5 ? 'over' : 'within';
+  function buildYearRule(params) {
+    const anchors = [[0, 0]];
+    for (const seg of params.rentSegments) {
+      anchors.push([Number(seg.max), (Number(seg.r0) + Number(seg.dr)) / 100]);
+    }
+    return Object.freeze({
+      label: params.year,
+      socialMaxPts: Number(params.socialMaxPts),
+      socialMaxRent: Number(params.socialMaxRentCents) / 100,
+      midMaxPts: Number(params.midMaxPts),
+      midMaxRent: Number(params.midMaxRentCents) / 100,
+      wozDivisor: Number(params.wozDivisor),
+      wozPerM2Divisor: Number(params.wozPerM2Divisor),
+      minWoz: Number(params.minWoz),
+      rentSegments: Object.freeze(params.rentSegments.map(s => Object.freeze({ ...s }))),
+      anchors: Object.freeze(anchors.map(pair => Object.freeze(pair)))
+    });
   }
 
-  return {
-    config,
-    rule,
-    breakdown: {
-      areaPts,
-      energyPts,
-      kitchenPts,
-      bathPts,
-      outdoorPts,
-      amenitiesPts,
-      nonWozPts,
-      wozRawPts: Math.round(wozRawPts * 10) / 10,
-      wozPts: Math.round(wozPts * 10) / 10,
-      wozCapApplied
-    },
-    totalRaw: Math.round(totalRaw * 10) / 10,
-    totalPoints,
-    sector,
-    isRegulated,
-    maxRent,
-    rentStatus,
-    rentDiff
-  };
-}
+  const YEAR_RULES = Object.freeze({
+    '2026': buildYearRule(DESC.params.nl2026),
+    '2025': buildYearRule(DESC.params.nl2025)
+  });
 
-if (typeof module !== 'undefined') {
-  module.exports = {
+  function clamp(n, min, max) {
+    return Math.min(max, Math.max(min, n));
+  }
+
+  function normalizeInput(raw = {}) {
+    const input = raw && typeof raw === 'object' ? raw : {};
+    const year = Object.hasOwn(YEAR_RULES, input.year) ? input.year : '2026';
+    const dwellingType = input.dwellingType === 'house' ? 'house' : 'apartment';
+    const areaM2 = Number.isFinite(Number(input.areaM2)) ? clamp(Math.round(Number(input.areaM2)), 12, 300) : 58;
+    const wozValue = Number.isFinite(Number(input.wozValue)) ? clamp(Math.round(Number(input.wozValue)), 50000, 2500000) : 340000;
+    const energyLabel = ENERGY_LABELS.includes(input.energyLabel) ? input.energyLabel : 'B';
+    const kitchenTier = Object.hasOwn(KITCHEN_TIERS, input.kitchenTier) ? input.kitchenTier : 'standard';
+    const bathTier = Object.hasOwn(BATH_TIERS, input.bathTier) ? input.bathTier : 'standard';
+    const outdoorTier = Object.hasOwn(OUTDOOR_TIERS, input.outdoorTier) ? input.outdoorTier : 'balcony';
+    const askedRent = Number.isFinite(Number(input.askedRent)) ? clamp(Math.round(Number(input.askedRent)), 0, 10000) : 1450;
+    return {
+      schemaVersion: 1,
+      year,
+      dwellingType,
+      areaM2,
+      wozValue,
+      energyLabel,
+      kitchenTier,
+      bathTier,
+      outdoorTier,
+      askedRent
+    };
+  }
+
+  function interpolateMaxRent(points, rule) {
+    const ptsNum = clamp(Math.round(Number(points)), 0, rule.midMaxPts);
+    const pts = BigInt(ptsNum);
+    const anchors = rule.anchors;
+    for (let i = 1; i < anchors.length; i++) {
+      const [p0, r0] = anchors[i - 1];
+      const [p1, r1] = anchors[i];
+      if (ptsNum <= p1) {
+        const r0Cents = BigInt(Math.round(r0 * 100));
+        const r1Cents = BigInt(Math.round(r1 * 100));
+        const dp = BigInt(p1 - p0);
+        const cents = r0Cents + CK.divRoundBigInt((pts - BigInt(p0)) * (r1Cents - r0Cents), dp, 'HALF_UP');
+        return Number(cents) / 100;
+      }
+    }
+    return rule.midMaxRent;
+  }
+
+  function evaluateWWS(rawInput = {}) {
+    const config = normalizeInput(rawInput);
+    const rule = YEAR_RULES[config.year];
+    const evaluationDate = config.year === '2025' ? '2025-06-01' : '2026-06-01';
+
+    const res = engine.evaluate({
+      dwellingType: config.dwellingType,
+      areaM2: String(config.areaM2),
+      wozValue: String(config.wozValue),
+      energyLabel: config.energyLabel,
+      kitchenTier: config.kitchenTier,
+      bathTier: config.bathTier,
+      outdoorTier: config.outdoorTier,
+      askedRent: String(config.askedRent)
+    }, { evaluationDate });
+
+    if (!res.actionsAllowed || !res.snapshot) {
+      throw new Error('WWS evaluation failed: ' + (res.reason || 'invalid-state'));
+    }
+
+    const o = res.snapshot.outputs;
+    const isRegulated = Boolean(o.isRegulated);
+    const maxRent = isRegulated ? Number(o.maxRentCents) / 100 : null;
+    const rentDiff = isRegulated ? Number(o.rentDiffCents) / 100 : 0;
+
+    return {
+      config,
+      rule,
+      breakdown: {
+        areaPts: Number(o.areaPts),
+        energyPts: Number(o.energyPts),
+        kitchenPts: Number(o.kitchenPts),
+        bathPts: Number(o.bathPts),
+        outdoorPts: Number(o.outdoorPts),
+        amenitiesPts: Number(o.amenitiesPts),
+        nonWozPts: Number(o.nonWozPts),
+        wozRawPts: Number(o.wozRawPtsTenths) / 10,
+        wozPts: Number(o.wozPtsTenths) / 10,
+        wozCapApplied: Boolean(o.wozCapApplied)
+      },
+      totalRaw: Number(o.totalRawTenths) / 10,
+      totalPoints: Number(o.totalPoints),
+      sector: o.sector,
+      isRegulated,
+      maxRent,
+      rentStatus: o.rentStatus,
+      rentDiff,
+      isToleranceBand: Boolean(o.isToleranceBand),
+      ruleSetId: res.snapshot.ruleSetId
+    };
+  }
+
+  function isValidStateV2(raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return false;
+    if (raw.schemaVersion !== undefined && raw.schemaVersion !== 2) return false;
+    if (!Object.hasOwn(YEAR_RULES, raw.year)) return false;
+    if (raw.dwellingType !== 'apartment' && raw.dwellingType !== 'house') return false;
+    if (!ENERGY_LABELS.includes(raw.energyLabel)) return false;
+    if (!Object.hasOwn(KITCHEN_TIERS, raw.kitchenTier)) return false;
+    if (!Object.hasOwn(BATH_TIERS, raw.bathTier)) return false;
+    if (!Object.hasOwn(OUTDOOR_TIERS, raw.outdoorTier)) return false;
+    const area = Number(raw.areaM2);
+    const woz = Number(raw.wozValue);
+    const rent = Number(raw.askedRent);
+    if (!Number.isInteger(area) || area < 12 || area > 300) return false;
+    if (!Number.isInteger(woz) || woz < 50000 || woz > 2500000) return false;
+    if (!Number.isInteger(rent) || rent < 0 || rent > 10000) return false;
+    return true;
+  }
+
+  function transformV1ToV2(v1) {
+    const clean = normalizeInput(v1);
+    return { ...clean, schemaVersion: 2 };
+  }
+
+  function projectV2ToV1(v2) {
+    if (!isValidStateV2(v2)) return { lossless: false, v1State: null };
+    return {
+      lossless: true,
+      v1State: {
+        schemaVersion: 1,
+        year: v2.year,
+        dwellingType: v2.dwellingType,
+        areaM2: v2.areaM2,
+        wozValue: v2.wozValue,
+        energyLabel: v2.energyLabel,
+        kitchenTier: v2.kitchenTier,
+        bathTier: v2.bathTier,
+        outdoorTier: v2.outdoorTier,
+        askedRent: v2.askedRent
+      }
+    };
+  }
+
+  const api = {
+    LAW_META,
+    STORAGE_KEYS,
+    DEFAULT_STATE,
     ENERGY_LABELS,
     ENERGY_POINTS,
     KITCHEN_TIERS,
@@ -192,6 +244,16 @@ if (typeof module !== 'undefined') {
     YEAR_RULES,
     normalizeInput,
     interpolateMaxRent,
-    evaluateWWS
+    evaluateWWS,
+    isValidStateV2,
+    transformV1ToV2,
+    projectV2ToV1,
+    engine
   };
-}
+
+  if (typeof module === 'object' && module.exports) {
+    module.exports = api;
+  } else {
+    Object.assign(root, api);
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);

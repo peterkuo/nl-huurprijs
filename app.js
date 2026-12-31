@@ -1,25 +1,22 @@
 'use strict';
 
 const el = id => document.getElementById(id);
-const storageKey = 'nl-huurprijs.language';
-const stateKey = 'nl-huurprijs.state.v1';
+const storageKey = STORAGE_KEYS.lang;
 const language = el('language');
 const dialog = document.querySelector('dialog');
 const toast = el('toast');
 const toastText = el('toastText');
 const undoBtn = el('undoBtn');
 
-const DEFAULT_STATE = Object.freeze({
-  schemaVersion: 1,
-  year: '2026',
-  dwellingType: 'apartment',
-  areaM2: 58,
-  wozValue: 340000,
-  energyLabel: 'B',
-  kitchenTier: 'standard',
-  bathTier: 'standard',
-  outdoorTier: 'balcony',
-  askedRent: 1450
+const stateStore = CalculatorKit.createRevisionSafeStorage({
+  appId: 'nl-huurprijs',
+  legacyKey: STORAGE_KEYS.legacyV1,
+  v2Key: STORAGE_KEYS.stateV2,
+  targetSchemaVersion: 2,
+  defaultState: { ...DEFAULT_STATE, schemaVersion: 2 },
+  validateV2: isValidStateV2,
+  transformV1ToV2,
+  projectV2ToV1
 });
 
 let state = loadState();
@@ -54,11 +51,8 @@ function showToast(message, options = {}) {
 
 function loadState() {
   try {
-    const raw = localStorage.getItem(stateKey);
-    if (!raw) return normalizeInput(DEFAULT_STATE);
-    const parsed = JSON.parse(raw);
-    if (!parsed || typeof parsed !== 'object') return normalizeInput(DEFAULT_STATE);
-    return normalizeInput(parsed);
+    const loaded = stateStore.load();
+    return normalizeInput(loaded?.state || DEFAULT_STATE);
   } catch {
     return normalizeInput(DEFAULT_STATE);
   }
@@ -66,7 +60,13 @@ function loadState() {
 
 function saveState() {
   try {
-    localStorage.setItem(stateKey, JSON.stringify({ ...state, schemaVersion: 1 }));
+    const res = stateStore.save({ ...state, schemaVersion: 2 });
+    if (res && res.conflict && res.externalState) {
+      stateStore.reloadFromExternal();
+      showToast(currentLang() === 'nl'
+        ? 'Opgeslagen in een ander tabblad — herlaad om te synchroniseren.'
+        : 'Updated in another tab — reload to sync.', { durationMs: 3200 });
+    }
   } catch {
     // Ignore storage quota or private mode restrictions cleanly.
   }
@@ -203,6 +203,8 @@ function render() {
   rentStatus.className = 'muted';
   if (!res.isRegulated) {
     rentStatus.textContent = t.rentFreeNote;
+  } else if (res.rentDiff > 0 && res.rentStatus === 'within') {
+    rentStatus.textContent = '+' + formatEuro(res.rentDiff, code) + (code === 'nl' ? ' · tolerantie €0,50' : ' · €0.50 tolerance');
   } else if (res.rentStatus === 'over') {
     rentStatus.className = 'rent-over';
     rentStatus.textContent = t.rentOverBy.replace('{amount}', formatEuro(res.rentDiff, code).slice(1));
@@ -242,7 +244,7 @@ function render() {
 
   const areaInput = el('area');
   if (document.activeElement !== areaInput) areaInput.value = String(state.areaM2);
-  el('areaRange').value = String(Math.min(160, Math.max(15, state.areaM2)));
+  syncAmountRange(el('areaRange'), document.getElementById('area'), state.areaM2);
 
   const wozInput = el('woz');
   if (document.activeElement !== wozInput) wozInput.value = String(state.wozValue);
@@ -412,3 +414,38 @@ window.addEventListener('unhandledrejection', () => {
 });
 
 translate();
+
+// Use the existing input domain. Anchor the native step grid at the accepted
+// amount so a keyboard step and its reverse preserve any fractional offset.
+function syncAmountRange(range, input, value) {
+  const low = Number(input.min);
+  const high = Number(input.max);
+  const step = Number(range.step);
+  const valid = Number.isFinite(value) && value >= low && value <= high;
+  range.disabled = !valid;
+  if (!valid) return;
+  const below = Math.floor((value - low) / step + 1e-8);
+  const above = Math.floor((high - value) / step + 1e-8);
+  range.min = String(Number((value - below * step).toFixed(8)));
+  range.max = String(Number((value + above * step).toFixed(8)));
+  range.value = String(value);
+}
+
+if (typeof document !== 'undefined' && document.getElementById('lawReview')) {
+  const notice = document.getElementById('lawReview');
+  const messagesByLanguage = {
+    "en": "Reference rules are due for review. Check the latest guidance before relying on these results.",
+    "nl": "De regels moeten opnieuw worden gecontroleerd. Raadpleeg de actuele richtlijnen."
+  };
+  function updateReviewNotice() {
+    const now = new Date();
+    const today = [now.getFullYear(), now.getMonth() + 1, now.getDate()]
+      .map(value => String(value).padStart(2, '0')).join('-');
+    notice.hidden = today < LAW_META.reviewDue;
+    notice.textContent = messagesByLanguage[document.documentElement.lang] || messagesByLanguage.en;
+  }
+  updateReviewNotice();
+  window.addEventListener('pageshow', updateReviewNotice);
+  document.addEventListener('visibilitychange', updateReviewNotice);
+  new MutationObserver(updateReviewNotice).observe(document.documentElement, { attributeFilter: ['lang'] });
+}

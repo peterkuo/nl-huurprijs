@@ -1,0 +1,59 @@
+{
+  "version": "1.0.0",
+  "sourceVersion": "calculator-kit-1.1.0",
+  "shared": [
+    "calc-kit.js",
+    "tools/calculator-kit/calc-kit.css",
+    "tools/calculator-kit/runtime/json-schema-check.mjs",
+    "tools/calculator-kit/runtime/numeric.mjs",
+    "tools/calculator-kit/runtime/calendar.mjs",
+    "tools/calculator-kit/runtime/guardrails.mjs",
+    "tools/calculator-kit/runtime/primitives.mjs",
+    "tools/calculator-kit/runtime/validate.mjs",
+    "tools/calculator-kit/runtime/engine.mjs",
+    "tools/calculator-kit/runtime/runtime-ui.mjs"
+  ],
+  "artifacts": [
+    "calc-descriptor.js",
+    "tools/calculator-kit/descriptor.json",
+    "tools/calculator-kit/calculator-kit.lock.json",
+    "tools/oracles/index.json"
+  ],
+  "checks": {
+    "amountInput": {
+      "kind": "amount",
+      "basis": "NL-WWS-AMOUNT-001: Whole non-negative EUR integer inputs up to 2,500,000 with strict grouping and decimal rejection",
+      "regional": true
+    },
+    "areaField": {
+      "kind": "field",
+      "basis": "NL-WWS-FIELD-AREA-001: Living area outside 12..300 m2 retracts totalPoints and recovers cleanly",
+      "regional": true
+    },
+    "wozField": {
+      "kind": "field",
+      "basis": "NL-WWS-FIELD-WOZ-001: WOZ outside 50,000..2,500,000 EUR retracts maxRentCents and recovers cleanly",
+      "regional": true
+    },
+    "askedRentField": {
+      "kind": "field",
+      "basis": "NL-WWS-FIELD-RENT-001: Asked rent outside 0..10,000 EUR retracts rentDiffCents and recovers cleanly",
+      "regional": true
+    },
+    "sector143To144": {
+      "kind": "boundary",
+      "basis": "NL-WWS-BOUNDARY-143-144: 2026 Social rent (<=143 pts, €932.93) vs regulated Mid-rent (>=144 pts)",
+      "regional": true
+    },
+    "sector186To187": {
+      "kind": "boundary",
+      "basis": "NL-WWS-BOUNDARY-186-187: 2026 regulated Mid-rent (<=186 pts, €1,228.07) vs Free sector (>=187 pts)",
+      "regional": true
+    },
+    "wozCap33Percent": {
+      "kind": "boundary",
+      "basis": "NL-WWS-BOUNDARY-WOZ-CAP: High WOZ pushing uncapped >=186.5 with >1/3 share triggers 33% cap (exact threshold €592,226 vs €592,227 at 70m2, B, std/std/balc)",
+      "regional": true
+    }
+  }
+}

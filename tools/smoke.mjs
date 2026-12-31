@@ -171,13 +171,17 @@ async function checkVisibleButtonsLiveness(page, failures, label = 'liveness') {
 }
 
 async function checkExtremeLocales(page, failures) {
-  const select = page.locator('#language');
-  if (!(await select.count())) return 0;
+  const select = page.locator('dialog #language');
+  await select.waitFor({state:'attached'});
   let tested = 0;
   for (const lang of ['nl', 'en']) {
     const hasOpt = await select.evaluate((el, code) => [...el.options].some(o => o.value === code), lang);
     if (!hasOpt) continue;
+    await page.locator('#help').click();
     await select.selectOption(lang);
+    await page.waitForFunction(code => document.documentElement.lang === code, lang);
+    await page.keyboard.press('Escape');
+    await select.waitFor({state:'hidden'});
     const { overflow } = await page.evaluate(() => ({
       overflow: document.documentElement.scrollWidth > window.innerWidth + 1
     }));
