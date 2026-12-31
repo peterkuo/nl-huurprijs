@@ -88,7 +88,8 @@ const messages = {
     "latest": "Already up to date.",
     "updated": "Update saved. It will apply next time you open the app.",
     "updateFailed": "Update failed. Try again when online.",
-    "summaryTemplate": "NL WWS Rent Points Check ({year})\n{type} · {area} m² · WOZ €{woz} · Label {label}\nScore: {points} pts ({sector})\nMax basic rent: {maxRent} · Asked: €{asked}/mo"
+    "summaryTemplate": "NL WWS Rent Points Check ({year})\n{type} · {area} m² · WOZ €{woz} · Label {label}\nScore: {points} pts ({sector})\nMax basic rent: {maxRent} · Asked: €{asked}/mo",
+    "shareApp": "Share this app"
   },
   "nl": {
     "name": "Nederlands",
@@ -175,7 +176,8 @@ const messages = {
     "latest": "Al helemaal up-to-date.",
     "updated": "Update opgeslagen. Wordt toegepast bij de volgende keer openen.",
     "updateFailed": "Update mislukt. Probeer opnieuw als je online bent.",
-    "summaryTemplate": "NL WWS Huurpunten Check ({year})\n{type} · {area} m² · WOZ €{woz} · Label {label}\nScore: {points} ptn ({sector})\nMax kale huur: {maxRent} · Gevraagd: €{asked}/mnd"
+    "summaryTemplate": "NL WWS Huurpunten Check ({year})\n{type} · {area} m² · WOZ €{woz} · Label {label}\nScore: {points} ptn ({sector})\nMax kale huur: {maxRent} · Gevraagd: €{asked}/mnd",
+    "shareApp": "Deel deze app"
   }
 };
 
