@@ -1,0 +1,1606 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; base-uri 'none'; form-action 'none'">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="author" content="TaiOne">
+  <meta name="theme-color" content="#f5f3ec">
+  <meta name="description" content="NL WWS Rent Points Check — offline Wet betaalbare huur points estimator (area, WOZ value, energy label A++++ to G, kitchen, bathroom) classifying Social, Mid-rent (≤186 pts) and Free sector max basic rent in the Netherlands.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="NL WWS Rent Points Check">
+  <meta property="og:description" content="Estimate Dutch WWS rent points and statutory maximum basic rent for Social, Mid-rent (≤186 pts) and Free sector apartments or houses offline.">
+  <title>NL WWS Rent Points Check</title>
+  <meta name="robots" content="noindex">
+  <style>
+:root {
+  --bg: #f5f3ec;
+  --surface: #fffef9;
+  --ink: #252f28;
+  --muted: #5b665e;
+  --accent: #2f5746;
+  --accent-soft: #e6eee9;
+  --warn: #9a5b13;
+  --warn-soft: #fbf2e1;
+  --danger: #a63429;
+  --danger-soft: #faeae8;
+  --line: #e2e0d5;
+  --soft: #ebe8dd;
+  --radius: 14px;
+  --tap-min: 44px;
+  font: 100%/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+}
+
+* { box-sizing: border-box }
+
+[hidden] { display: none !important; }
+/* Keep the backdrop full-bleed and the header below the upper blur. */
+:root { --top-gap: 40px }
+@supports (height: 1svh) {
+  :root { --top-gap: clamp(40px, 6svh, 72px) }
+}
+@media (max-height: 500px) {
+  :root { --top-gap: 28px }
+}
+
+body {
+  margin: 0;
+  padding: calc(env(safe-area-inset-top, 0px) + var(--top-gap)) max(14px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: grid;
+  justify-items: center;
+}
+
+main {
+  width: min(100%, 48rem);
+  min-width: 0;
+  display: grid;
+  gap: 12px;
+  align-content: start;
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.brand {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.title-row strong {
+  font-size: 1.08rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.region-badge {
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--soft);
+  color: var(--muted);
+  border: 1px solid var(--line);
+}
+
+.ver-wrap {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  font-size: 0.82rem;
+  color: var(--muted);
+  user-select: text;
+}
+
+.beta-tag { color: var(--muted); font-weight: 500 }
+.byline { color: var(--muted); opacity: 0.85 }
+
+.top-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-inline-start: auto;
+}
+
+button, select, input[type="number"], #offline {
+  min-width: var(--tap-min);
+  min-height: var(--tap-min);
+  font: inherit;
+  border: 0;
+  border-radius: 11px;
+  background: var(--soft);
+  color: inherit;
+  padding: 8px 10px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+#language {
+  min-width: max(7.4rem, 112px);
+  max-width: none;
+  white-space: nowrap;
+  font-size: 0.94rem;
+}
+
+button:active { filter: brightness(0.92) }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px }
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.hero-card { gap: 10px }
+
+.hero-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.label {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.status-pill {
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.status-pill[data-status="mid"] { background: var(--warn-soft); color: var(--warn) }
+.status-pill[data-status="free"] { background: var(--soft); color: var(--ink) }
+
+.hero-metric {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+#pointsValue {
+  font-size: clamp(2rem, 6.5vw, 2.75rem);
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+.hero-rent {
+  font-size: clamp(1.35rem, 4.5vw, 1.85rem);
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--accent);
+}
+
+.hero-foot {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  font-size: 0.9rem;
+}
+
+.rent-over { color: var(--danger); font-weight: 600 }
+.rent-within { color: var(--accent); font-weight: 600 }
+.year-badge {
+  font-size: 0.76rem;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  color: var(--muted);
+  flex: none;
+}
+
+.num { font-variant-numeric: tabular-nums }
+.muted { color: var(--muted); font-size: 0.86rem }
+
+.svg-wrap {
+  width: 100%;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+}
+
+#gaugeSvg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.breakdown-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.bd-cell {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 8px 10px;
+  display: grid;
+  gap: 2px;
+}
+
+.bd-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.bd-cell span {
+  font-size: 0.74rem;
+  color: var(--muted);
+}
+
+.bd-cell strong {
+  font-size: 0.92rem;
+}
+
+.cap-badge {
+  font-size: 0.66rem;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+.cap-badge[hidden] { display: none }
+
+.action-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+
+.btn-primary, .btn-secondary {
+  flex: 1 1 9.5rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-weight: 600;
+}
+
+.btn-primary {
+  background: var(--accent);
+  color: #fff;
+}
+
+.btn-secondary {
+  background: var(--soft);
+  border: 1px solid var(--line);
+}
+
+.btn-ghost {
+  background: transparent;
+  border: 1px solid var(--line);
+  color: var(--muted);
+  padding: 8px 14px;
+}
+
+.btn-ico {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: none;
+}
+
+.disclaimer {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+.field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.top-control-row,
+.num-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.mode-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.mode-btn, .energy-btn, .tier-btn {
+  font-size: 0.86rem;
+  font-weight: 600;
+  padding: 8px 6px;
+  min-height: 44px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  line-height: 1.25;
+}
+
+.mode-btn[aria-pressed="true"],
+.energy-btn[aria-pressed="true"],
+.tier-btn[aria-pressed="true"] {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+}
+
+.stepper {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 6px;
+  align-items: center;
+}
+
+.stepper button {
+  min-width: 48px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  background: var(--soft);
+}
+
+.stepper input[type="number"] {
+  width: 100%;
+  min-width: 0;
+  text-align: center;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  cursor: text;
+}
+
+input[type="range"] {
+  width: 100%;
+  accent-color: var(--accent);
+  cursor: pointer;
+  min-height: 36px;
+}
+
+.energy-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.tier-stack {
+  display: grid;
+  gap: 10px;
+}
+
+.tier-row {
+  display: grid;
+  gap: 6px;
+}
+.tier-row.cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)) }
+.tier-row.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)) }
+
+@media (max-width: 600px) {
+  .top-control-row,
+  .num-grid { grid-template-columns: 1fr }
+  .breakdown-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .energy-grid { grid-template-columns: repeat(4, minmax(0, 1fr)) }
+  .tier-row.cols-4 { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+}
+
+/* Help dialog & template update/history/footer rules */
+dialog {
+  color: inherit;
+  width: min(92vw, 30rem);
+  max-height: 86dvh;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+  padding: 20px;
+}
+dialog::backdrop { background: #262d294d }
+dialog form { display: flex; align-items: center; justify-content: space-between; gap: 10px }
+h2 { margin: 0 }
+h3 { margin: 1rem 0 .25rem; font-size: 1rem }
+p { margin-top: .25rem }
+
+.help-section {
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+.rule-list {
+  display: grid;
+  gap: 6px;
+  margin-block: 8px;
+}
+
+.rule-btn {
+  text-align: start;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.rule-btn[aria-pressed="true"] {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+}
+
+#offline { display: block; margin-top: 1rem; text-align: center; text-decoration: none }
+footer { border-top: 1px solid #d3d3c9; margin-top: 1.5rem; padding-top: 1rem; font-size: .92rem }
+.footer-links { display: flex; flex-direction: column; align-items: flex-start; gap: .25rem }
+.footer-links a { min-height: 44px; display: inline-flex; align-items: center }
+footer a, summary { color: var(--accent); cursor: pointer }
+pre { white-space: pre-wrap; overflow-wrap: anywhere }
+
+#update[hidden] { display: none }
+#update { max-width: 100%; padding: 8px 12px; border-radius: 10px; background: var(--soft); overflow-wrap: anywhere; margin-top: 12px }
+#update:disabled { opacity: .6 }
+#updateStatus:not(:empty) { display: block; margin-block: 6px; font-size: .94rem }
+#offline { overflow-wrap: anywhere }
+
+#versions { margin-block: 1rem; border-block: 1px solid var(--line, #d3d3c9); overflow-wrap: anywhere }
+#versions summary { display: list-item; margin: 0; padding-block: 12px; min-height: 46px; font-weight: 600; cursor: pointer }
+#versions[open] { padding-bottom: 10px }
+#versions p { margin: 6px 0 12px; font-size: .94rem; line-height: 1.5 }
+.current-version { font-weight: 600 }
+#pastVersions { list-style: none; padding: 0; margin: 0 }
+#pastVersions li { display: flex; align-items: center; gap: 6px; padding: 8px 0; border-top: 1px solid var(--line, #d3d3c9); flex-wrap: wrap }
+#pastVersions div { flex: 1 0 6rem; font-weight: 600; font-variant-numeric: tabular-nums }
+#pastVersions time { display: block; font-weight: 400; font-size: .85rem; color: var(--muted) }
+#pastVersions a, #allVersions { display: flex; align-items: center; justify-content: center; font: inherit; color: inherit; background: var(--soft); text-decoration: none; padding: 8px 12px; border-radius: 12px; min-width: 48px; min-height: 44px; text-align: center; touch-action: manipulation }
+#pastVersions span { display: flex; flex-wrap: wrap; gap: 6px; flex: 2 0 max-content; max-width: 100% }
+#pastVersions a { flex: 1 0 auto; min-width: 4rem; max-width: 100%; overflow-wrap: break-word }
+#allVersions { width: 100%; margin-top: 4px; cursor: pointer }
+#versions [hidden] { display: none }
+#versions :focus-visible { outline: 2px solid currentColor; outline-offset: -2px }
+#pastVersions a:active { opacity: .72 }
+
+#toast {
+  position: fixed;
+  inset: auto auto calc(env(safe-area-inset-bottom, 0px) + 18px) 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--surface);
+  font-size: .92rem;
+  max-width: min(92vw, 26rem);
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+  box-shadow: 0 6px 20px #0003;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .18s ease;
+}
+#toast:not(:popover-open):not(.show) { display: none; }
+#toast:popover-open, #toast.show { opacity: 1 }
+#toast.has-action { pointer-events: auto }
+#undoBtn[hidden] { display: none }
+#undoBtn {
+  min-width: auto;
+  min-height: 36px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+</style>
+</head>
+<body>
+  <main>
+    <header class="topbar">
+      <div class="brand">
+        <div class="title-row">
+          <strong id="appTitle">NL WWS Rent Points Check</strong>
+          <span class="region-badge" data-text="regionBadge">NL Only</span>
+        </div>
+        <span class="ver-wrap" dir="ltr">
+          <small id="version"></small>
+          <small class="beta-tag">· Beta</small>
+          <small class="byline">by TaiOne</small>
+        </span>
+      </div>
+      <div class="top-actions">
+        <select id="language" aria-label="Language"></select>
+        <button id="help" type="button" aria-label="Help" aria-haspopup="dialog">?</button>
+      </div>
+    </header>
+
+    <section class="card hero-card" aria-live="polite">
+      <div class="hero-head">
+        <span class="label" data-text="heroLabel">Estimated WWS score &amp; max basic rent</span>
+        <span id="statusPill" class="status-pill" data-status="mid">Mid-rent cap (144–186 pts)</span>
+      </div>
+
+      <div class="hero-metric">
+        <output id="pointsValue" dir="ltr">0 pts</output>
+        <strong id="maxRentValue" class="hero-rent num" dir="ltr">€0.00 / mo</strong>
+      </div>
+
+      <div class="hero-foot">
+        <span id="rentStatusText" class="muted"></span>
+        <span id="yearBadge" class="year-badge num" dir="ltr">2026</span>
+      </div>
+
+      <div class="svg-wrap">
+        <svg id="gaugeSvg" viewBox="0 0 600 74" role="img" aria-label="WWS points sector scale"></svg>
+      </div>
+
+      <div class="breakdown-grid">
+        <div class="bd-cell">
+          <span data-text="bdArea">Living area</span>
+          <strong id="valArea" class="num" dir="ltr">0</strong>
+        </div>
+        <div class="bd-cell">
+          <span class="bd-head">
+            <span data-text="bdWoz">WOZ value</span>
+            <small id="wozCapPill" class="cap-badge" hidden data-text="wozCapBadge">33% cap</small>
+          </span>
+          <strong id="valWoz" class="num" dir="ltr">0</strong>
+        </div>
+        <div class="bd-cell">
+          <span data-text="bdEnergy">Energy label</span>
+          <strong id="valEnergy" class="num" dir="ltr">0</strong>
+        </div>
+        <div class="bd-cell">
+          <span data-text="bdAmenities">Kit / Bath / Out</span>
+          <strong id="valAmenities" class="num" dir="ltr">0</strong>
+        </div>
+      </div>
+
+      <div class="action-row">
+        <button id="share" type="button" class="btn-primary">
+          <svg class="btn-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98"/></svg>
+          <span data-text="share">Share result</span>
+        </button>
+        <button id="copySummary" type="button" class="btn-secondary">
+          <svg class="btn-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+          <span data-text="copySummary">Copy breakdown</span>
+        </button>
+        <button id="resetBtn" type="button" class="btn-ghost" data-text="reset">Reset</button>
+      </div>
+      <p id="disclaimerShort" class="disclaimer" data-text="disclaimerShort"></p>
+    </section>
+
+    <section class="card controls-card">
+      <div class="top-control-row">
+        <div class="field">
+          <span class="label" data-text="dwellingLabel">Dwelling type</span>
+          <div class="mode-row" role="group">
+            <button type="button" class="mode-btn" data-dwelling="apartment" data-text="typeApartment">Apartment</button>
+            <button type="button" class="mode-btn" data-dwelling="house" data-text="typeHouse">House</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="askedRent" class="label" data-text="askedRentLabel">Current / asked basic rent (€/mo)</label>
+          <div class="stepper">
+            <button id="rentDown" type="button" aria-label="-50">−50</button>
+            <input id="askedRent" type="number" inputmode="numeric" min="0" max="10000" step="25" value="1450">
+            <button id="rentUp" type="button" aria-label="+50">+50</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="num-grid">
+        <div class="field">
+          <label for="area" class="label" data-text="areaLabel">Living area (m²)</label>
+          <div class="stepper">
+            <button id="areaDown" type="button" aria-label="-2">−2</button>
+            <input id="area" type="number" inputmode="numeric" min="12" max="300" step="1" value="58">
+            <button id="areaUp" type="button" aria-label="+2">+2</button>
+          </div>
+          <input id="areaRange" type="range" min="15" max="160" step="1" value="58" aria-label="Living area slider">
+        </div>
+
+        <div class="field">
+          <label for="woz" class="label" data-text="wozLabel">WOZ value (€)</label>
+          <div class="stepper">
+            <button id="wozDown" type="button" aria-label="-10k">−10k</button>
+            <input id="woz" type="number" inputmode="numeric" min="50000" max="2500000" step="5000" value="340000">
+            <button id="wozUp" type="button" aria-label="+10k">+10k</button>
+          </div>
+          <input id="wozRange" type="range" min="100000" max="900000" step="5000" value="340000" aria-label="WOZ value slider">
+        </div>
+      </div>
+
+      <div class="field">
+        <span class="label" data-text="energyLabel">Energy label (A++++ to G)</span>
+        <div class="energy-grid" role="group">
+          <button type="button" class="energy-btn" data-energy="A++++">A++++</button>
+          <button type="button" class="energy-btn" data-energy="A+++">A+++</button>
+          <button type="button" class="energy-btn" data-energy="A++">A++</button>
+          <button type="button" class="energy-btn" data-energy="A+">A+</button>
+          <button type="button" class="energy-btn" data-energy="A">A</button>
+          <button type="button" class="energy-btn" data-energy="B">B</button>
+          <button type="button" class="energy-btn" data-energy="C">C</button>
+          <button type="button" class="energy-btn" data-energy="D">D</button>
+          <button type="button" class="energy-btn" data-energy="E">E</button>
+          <button type="button" class="energy-btn" data-energy="F">F</button>
+          <button type="button" class="energy-btn" data-energy="G">G</button>
+        </div>
+      </div>
+
+      <div class="tier-stack">
+        <div class="field">
+          <span class="label" data-text="kitchenLabel">Kitchen</span>
+          <div class="tier-row cols-4" role="group">
+            <button type="button" class="tier-btn" data-kitchen="basic" data-text="kitBasic">Basic</button>
+            <button type="button" class="tier-btn" data-kitchen="standard" data-text="kitStandard">Standard</button>
+            <button type="button" class="tier-btn" data-kitchen="modern" data-text="kitModern">Modern</button>
+            <button type="button" class="tier-btn" data-kitchen="luxury" data-text="kitLuxury">Luxury</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <span class="label" data-text="bathLabel">Bathroom / WC</span>
+          <div class="tier-row cols-3" role="group">
+            <button type="button" class="tier-btn" data-bath="basic" data-text="bathBasic">Basic</button>
+            <button type="button" class="tier-btn" data-bath="standard" data-text="bathStandard">Standard</button>
+            <button type="button" class="tier-btn" data-bath="luxury" data-text="bathLuxury">Upgraded</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <span class="label" data-text="outdoorLabel">Outdoor space</span>
+          <div class="tier-row cols-4" role="group">
+            <button type="button" class="tier-btn" data-outdoor="none" data-text="outNone">None</button>
+            <button type="button" class="tier-btn" data-outdoor="balcony" data-text="outBalcony">Balcony</button>
+            <button type="button" class="tier-btn" data-outdoor="terrace" data-text="outTerrace">Terrace</button>
+            <button type="button" class="tier-btn" data-outdoor="garden" data-text="outGarden">Garden</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <dialog aria-labelledby="guide">
+    <form method="dialog">
+      <h2 id="guide" data-text="help">Help &amp; Rules</h2>
+      <button id="close" aria-label="Close">×</button>
+    </form>
+
+    <section class="help-section">
+      <h3 data-text="yearHeading">WWS Indexation Year</h3>
+      <div class="rule-list" role="group">
+        <button type="button" class="rule-btn" data-year="2026" data-text="year2026">2026 (from 1 Jan 2026)</button>
+        <button type="button" class="rule-btn" data-year="2025" data-text="year2025">2025 (2025 scale)</button>
+      </div>
+      <p data-text="yearNote"></p>
+    </section>
+
+    <section class="help-section">
+      <h3 data-text="regionHeading">Applicable Region, Sources &amp; Disclaimer</h3>
+      <p data-text="regionNotice"></p>
+    </section>
+
+    <p data-text="fixedVersion"></p>
+
+    <footer>
+      <p data-text="author"></p>
+      <div class="footer-links">
+        <a id="moreApps" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-text="moreApps">More apps by TaiOne ↗</a>
+        <a id="feedback" href="https://peterkuo.github.io/webApps/feedback/?app=nl-huurprijs&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedback">Report issue / suggestion / wish</a>
+        <details dir="ltr" lang="en"><summary>© 2026 TaiOne · MIT License</summary><pre>MIT License
+
+Copyright (c) 2026 TaiOne
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.</pre></details>
+      </div>
+    </footer>
+  </dialog>
+
+  <div id="toast" popover="manual" role="status" aria-live="polite">
+    <span id="toastText"></span>
+    <button id="undoBtn" type="button" hidden data-text="undo">Undo</button>
+  </div>
+<script>
+const RELEASE = 'v002';
+</script>
+<script>
+'use strict';
+
+// (A)-class Netherlands-specific app: UI supports Dutch (nl) + English (en).
+// Unsupported primary browser languages fall back to English per webapp-kit/languages.md.
+const messages = {
+  "en": {
+    "name": "English",
+    "appTitle": "NL WWS Rent Points Check",
+    "regionBadge": "NL Only",
+    "language": "Language",
+    "auto": "Automatic",
+    "help": "Help & Rules",
+    "close": "Close",
+    "heroLabel": "Estimated WWS score & max basic rent",
+    "ptsUnit": "pts",
+    "perMonth": "/ mo",
+    "unregulated": "Unregulated",
+    "sectorSocial": "Social rent (≤143 pts)",
+    "sectorMid": "Mid-rent cap (144–186 pts)",
+    "sectorFree": "Free sector (≥187 pts)",
+    "rentOverBy": "Asked rent exceeds WWS cap by €{amount}/mo",
+    "rentWithin": "Within WWS cap (€{amount}/mo headroom)",
+    "rentFreeNote": "≥187 pts: Liberalized free sector (no statutory WWS cap)",
+    "bdArea": "Living area",
+    "bdWoz": "WOZ value",
+    "bdEnergy": "Energy label",
+    "bdAmenities": "Kit / Bath / Out",
+    "wozCapBadge": "33% cap",
+    "dwellingLabel": "Dwelling type",
+    "typeApartment": "Apartment",
+    "typeHouse": "House",
+    "areaLabel": "Living area (m²)",
+    "wozLabel": "WOZ value (€)",
+    "energyLabel": "Energy label (A++++ to G)",
+    "kitchenLabel": "Kitchen",
+    "kitBasic": "Basic",
+    "kitStandard": "Standard",
+    "kitModern": "Modern",
+    "kitLuxury": "Luxury",
+    "bathLabel": "Bathroom / WC",
+    "bathBasic": "Basic",
+    "bathStandard": "Standard",
+    "bathLuxury": "Upgraded",
+    "outdoorLabel": "Outdoor space",
+    "outNone": "None",
+    "outBalcony": "Balcony",
+    "outTerrace": "Terrace",
+    "outGarden": "Garden",
+    "askedRentLabel": "Current / asked basic rent (€/mo)",
+    "share": "Share result",
+    "copySummary": "Copy breakdown",
+    "reset": "Reset",
+    "shareCopied": "Result summary copied.",
+    "shareFailed": "Unable to share or copy.",
+    "copied": "Breakdown copied to clipboard.",
+    "copyFallback": "Copy failed. Please select and copy from screen.",
+    "resetDone": "Inputs reset.",
+    "undo": "Undo",
+    "disclaimerShort": "Local estimate only (NL Wet betaalbare huur 2025–2026). Not formal legal or Huurcommissie advice.",
+    "yearHeading": "WWS Indexation Year",
+    "year2026": "2026 (from 1 Jan 2026 · €932.93 / €1,228.07)",
+    "year2025": "2025 (2025 scale · €900.07 / €1,184.82)",
+    "yearNote": "2026 uses WOZ peildatum 1 Jan 2025 (€16,954 + €268/m², min €85,806). 2025 uses peildatum 1 Jan 2024 (€15,329 + €242/m², min €77,584). Both enforce the 33% WOZ-cap when total points reach ≥187.",
+    "regionHeading": "Applicable Region, Sources & Disclaimer",
+    "regionNotice": "Built strictly for independent dwellings in the Netherlands (NL) under Wet betaalbare huur (WWS). Sources: Rijksoverheid, Huurcommissie, and Volkshuisvesting Nederland (2025–2026 constants). For local estimation only — not formal legal, tax, or financial advice. Verify binding rent assessments with the Huurcommissie.",
+    "pastTitle": "Version history",
+    "pastCurrent": "Current version",
+    "pastHint": "Open a fixed version in a new tab with separate settings, or download its HTML file. Your current app stays unchanged.",
+    "openPast": "Open",
+    "savePast": "Download",
+    "pastAll": "Show all versions",
+    "pastLoading": "Loading…",
+    "pastEmpty": "No earlier versions available.",
+    "pastUnavailable": "Connect to the internet and reopen version history to retry.",
+    "installApple": "In Safari, tap Share → Add to Home Screen → Add.",
+    "installAndroid": "In Chrome, open the ⋮ menu and choose Install or Add to Home screen. Follow the prompts.",
+    "download": "Download offline HTML",
+    "browserUpdates": "Your browser checks for updates when you open this page.",
+    "updates": "To update this installed app, select “Check for updates and install”. The new version takes effect next time you open it.",
+    "downloadHelp": "Save the current version as an offline HTML file. This does not update the installed app. Download again for a newer version.",
+    "fixedVersion": "The HTML file never updates itself, even online. Download it again for a newer version.",
+    "author": "TaiOne sounds like Taiwan. If these little tools make your day a bit easier, I hope they’ll bring Taiwan a little closer to your heart.",
+    "moreApps": "More apps by TaiOne ↗",
+    "moreAppsAria": "More apps by TaiOne (opens in a new tab)",
+    "feedback": "Report issue / suggestion / wish",
+    "checkUpdate": "Check for updates and install",
+    "checking": "Checking…",
+    "latest": "Already up to date.",
+    "updated": "Update saved. It will apply next time you open the app.",
+    "updateFailed": "Update failed. Try again when online.",
+    "summaryTemplate": "NL WWS Rent Points Check ({year})\n{type} · {area} m² · WOZ €{woz} · Label {label}\nScore: {points} pts ({sector})\nMax basic rent: {maxRent} · Asked: €{asked}/mo"
+  },
+  "nl": {
+    "name": "Nederlands",
+    "appTitle": "NL WWS Huurpunten Check",
+    "regionBadge": "Alleen NL",
+    "language": "Taal",
+    "auto": "Automatisch",
+    "help": "Uitleg & Regels",
+    "close": "Sluiten",
+    "heroLabel": "Geschatte WWS-score & maximale kale huur",
+    "ptsUnit": "ptn",
+    "perMonth": "/ mnd",
+    "unregulated": "Vrije sector",
+    "sectorSocial": "Sociale huur (≤143 ptn)",
+    "sectorMid": "Middenhuur (144–186 ptn)",
+    "sectorFree": "Vrije sector (≥187 ptn)",
+    "rentOverBy": "Vraaghuur ligt €{amount}/mnd boven WWS-maximum",
+    "rentWithin": "Binnen WWS-grens (€{amount}/mnd ruimte)",
+    "rentFreeNote": "≥187 ptn: Geliberaliseerde vrije sector (geen WWS-huurplafond)",
+    "bdArea": "Oppervlakte",
+    "bdWoz": "WOZ-waarde",
+    "bdEnergy": "Energielabel",
+    "bdAmenities": "Keuken / Bad / Buiten",
+    "wozCapBadge": "33%-cap",
+    "dwellingLabel": "Woningtype",
+    "typeApartment": "Appartement",
+    "typeHouse": "Eengezinswoning",
+    "areaLabel": "Woonoppervlakte (m²)",
+    "wozLabel": "WOZ-waarde (€)",
+    "energyLabel": "Energielabel (A++++ t/m G)",
+    "kitchenLabel": "Keuken",
+    "kitBasic": "Basis",
+    "kitStandard": "Standaard",
+    "kitModern": "Modern",
+    "kitLuxury": "Luxe",
+    "bathLabel": "Badkamer / Sanitair",
+    "bathBasic": "Basis",
+    "bathStandard": "Standaard",
+    "bathLuxury": "Uitgebreid",
+    "outdoorLabel": "Buitenruimte",
+    "outNone": "Geen",
+    "outBalcony": "Balkon",
+    "outTerrace": "Terras",
+    "outGarden": "Tuin",
+    "askedRentLabel": "Huidige / gevraagde kale huur (€/mnd)",
+    "share": "Resultaat delen",
+    "copySummary": "Overzicht kopiëren",
+    "reset": "Herstellen",
+    "shareCopied": "Resultaat gekopieerd.",
+    "shareFailed": "Delen of kopiëren mislukt.",
+    "copied": "Overzicht gekopieerd naar klembord.",
+    "copyFallback": "Kopiëren mislukt. Selecteer en kopieer handmatig.",
+    "resetDone": "Invoer hersteld.",
+    "undo": "Ongedaan maken",
+    "disclaimerShort": "Alleen lokale schatting (NL Wet betaalbare huur 2025–2026). Geen formeel juridisch of Huurcommissie-advies.",
+    "yearHeading": "WWS-indexatiejaar",
+    "year2026": "2026 (per 1 jan 2026 · €932,93 / €1.228,07)",
+    "year2025": "2025 (tabel 2025 · €900,07 / €1.184,82)",
+    "yearNote": "2026 gebruikt WOZ-peildatum 1 jan 2025 (€16.954 + €268/m², min €85.806). 2025 gebruikt peildatum 1 jan 2024 (€15.329 + €242/m², min €77.584). Beide passen de 33%-WOZ-cap toe vanaf 187 punten.",
+    "regionHeading": "Toepassingsgebied, bronnen & disclaimer",
+    "regionNotice": "Uitsluitend voor zelfstandige woonruimten in Nederland (NL) onder de Wet betaalbare huur (WWS). Bronnen: Rijksoverheid, Huurcommissie en Volkshuisvesting Nederland (constanten 2025–2026). Alleen voor lokale indicatieve berekening — geen officieel juridisch, fiscaal of financieel advies. Gebruik de officiële Huurprijscheck van de Huurcommissie voor een bindende toetsing.",
+    "pastTitle": "Versiegeschiedenis",
+    "pastCurrent": "Huidige versie",
+    "pastHint": "Open een vaste versie in een nieuw tabblad met aparte instellingen, of download het HTML-bestand. Je huidige app blijft ongewijzigd.",
+    "openPast": "Openen",
+    "savePast": "Downloaden",
+    "pastAll": "Alle versies tonen",
+    "pastLoading": "Laden…",
+    "pastEmpty": "Geen eerdere versies beschikbaar.",
+    "pastUnavailable": "Maak verbinding met internet en open versiegeschiedenis opnieuw.",
+    "installApple": "Tik in Safari op Deel → Zet op beginscherm → Voeg toe.",
+    "installAndroid": "Open in Chrome het menu ⋮ en kies App installeren of Toevoegen aan startscherm.",
+    "download": "Offline HTML downloaden",
+    "browserUpdates": "Je browser controleert op updates wanneer je deze pagina opent.",
+    "updates": "Tik voor deze geïnstalleerde app op „Controleren op updates en installeren”. De nieuwe versie wordt bij het volgende openen actief.",
+    "downloadHelp": "Sla de huidige versie op als offline HTML-bestand. Dit werkt de geïnstalleerde app niet bij. Download opnieuw voor een nieuwere versie.",
+    "fixedVersion": "Dit HTML-bestand werkt zichzelf nooit bij, ook niet online. Download opnieuw voor een nieuwere versie.",
+    "author": "TaiOne klinkt als Taiwan. Als deze kleine tools je dag iets makkelijker maken, brengen ze Taiwan hopelijk ook iets dichterbij.",
+    "moreApps": "Meer apps van TaiOne ↗",
+    "moreAppsAria": "Meer apps van TaiOne (opent in nieuw tabblad)",
+    "feedback": "Probleem melden / suggestie / wens",
+    "checkUpdate": "Controleren op updates en installeren",
+    "checking": "Controleren…",
+    "latest": "Al helemaal up-to-date.",
+    "updated": "Update opgeslagen. Wordt toegepast bij de volgende keer openen.",
+    "updateFailed": "Update mislukt. Probeer opnieuw als je online bent.",
+    "summaryTemplate": "NL WWS Huurpunten Check ({year})\n{type} · {area} m² · WOZ €{woz} · Label {label}\nScore: {points} ptn ({sector})\nMax kale huur: {maxRent} · Gevraagd: €{asked}/mnd"
+  }
+};
+
+function matchLanguage(tag) {
+  if (!tag) return;
+  const [base] = String(tag).toLowerCase().replaceAll('_', '-').split('-');
+  if (Object.hasOwn(messages, base)) return base;
+}
+
+function detectLanguage(preferences, language) {
+  const primary = preferences?.[0] || language;
+  return matchLanguage(primary) || 'en';
+}
+
+if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, detectLanguage };
+</script>
+<script>
+'use strict';
+
+// Dutch Wet betaalbare huur / WWS (Woningwaarderingsstelsel) constants for independent dwellings.
+const ENERGY_LABELS = Object.freeze([
+  'A++++', 'A+++', 'A++', 'A+', 'A', 'B', 'C', 'D', 'E', 'F', 'G'
+]);
+
+const ENERGY_POINTS = Object.freeze({
+  apartment: Object.freeze({
+    'A++++': 58, 'A+++': 53, 'A++': 48, 'A+': 43, 'A': 37,
+    'B': 30, 'C': 15, 'D': 11, 'E': -4, 'F': -9, 'G': -15
+  }),
+  house: Object.freeze({
+    'A++++': 62, 'A+++': 57, 'A++': 52, 'A+': 47, 'A': 41,
+    'B': 34, 'C': 22, 'D': 14, 'E': -4, 'F': -9, 'G': -15
+  })
+});
+
+const KITCHEN_TIERS = Object.freeze({
+  basic: 4,
+  standard: 7,
+  modern: 11,
+  luxury: 14
+});
+
+const BATH_TIERS = Object.freeze({
+  basic: 7,
+  standard: 11,
+  luxury: 15
+});
+
+const OUTDOOR_TIERS = Object.freeze({
+  none: 0,
+  balcony: 2,
+  terrace: 4,
+  garden: 7
+});
+
+const YEAR_RULES = Object.freeze({
+  '2026': Object.freeze({
+    label: '2026',
+    socialMaxPts: 143,
+    socialMaxRent: 932.93,
+    midMaxPts: 186,
+    midMaxRent: 1228.07,
+    wozDivisor: 16954,
+    wozPerM2Divisor: 268,
+    minWoz: 85806,
+    anchors: Object.freeze([
+      [0, 0],
+      [40, 228.20],
+      [80, 496.50],
+      [110, 706.50],
+      [143, 932.93],
+      [186, 1228.07]
+    ])
+  }),
+  '2025': Object.freeze({
+    label: '2025',
+    socialMaxPts: 143,
+    socialMaxRent: 900.07,
+    midMaxPts: 186,
+    midMaxRent: 1184.82,
+    wozDivisor: 15329,
+    wozPerM2Divisor: 242,
+    minWoz: 77584,
+    anchors: Object.freeze([
+      [0, 0],
+      [40, 220.16],
+      [80, 479.02],
+      [110, 681.62],
+      [143, 900.07],
+      [186, 1184.82]
+    ])
+  })
+});
+
+function clamp(n, min, max) {
+  return Math.min(max, Math.max(min, n));
+}
+
+function normalizeInput(raw = {}) {
+  const year = Object.hasOwn(YEAR_RULES, raw.year) ? raw.year : '2026';
+  const dwellingType = raw.dwellingType === 'house' ? 'house' : 'apartment';
+  const areaM2 = Number.isFinite(Number(raw.areaM2)) ? clamp(Math.round(Number(raw.areaM2)), 12, 300) : 58;
+  const wozValue = Number.isFinite(Number(raw.wozValue)) ? clamp(Math.round(Number(raw.wozValue)), 50000, 2500000) : 340000;
+  const energyLabel = ENERGY_LABELS.includes(raw.energyLabel) ? raw.energyLabel : 'B';
+  const kitchenTier = Object.hasOwn(KITCHEN_TIERS, raw.kitchenTier) ? raw.kitchenTier : 'standard';
+  const bathTier = Object.hasOwn(BATH_TIERS, raw.bathTier) ? raw.bathTier : 'standard';
+  const outdoorTier = Object.hasOwn(OUTDOOR_TIERS, raw.outdoorTier) ? raw.outdoorTier : 'balcony';
+  const askedRent = Number.isFinite(Number(raw.askedRent)) ? clamp(Math.round(Number(raw.askedRent)), 0, 10000) : 1450;
+  return {
+    schemaVersion: 1,
+    year,
+    dwellingType,
+    areaM2,
+    wozValue,
+    energyLabel,
+    kitchenTier,
+    bathTier,
+    outdoorTier,
+    askedRent
+  };
+}
+
+function interpolateMaxRent(points, rule) {
+  const pts = clamp(points, 0, rule.midMaxPts);
+  const anchors = rule.anchors;
+  for (let i = 1; i < anchors.length; i++) {
+    const [p0, r0] = anchors[i - 1];
+    const [p1, r1] = anchors[i];
+    if (pts <= p1) {
+      const ratio = (pts - p0) / (p1 - p0);
+      return Math.round((r0 + ratio * (r1 - r0)) * 100) / 100;
+    }
+  }
+  return rule.midMaxRent;
+}
+
+function evaluateWWS(rawInput = {}) {
+  const config = normalizeInput(rawInput);
+  const rule = YEAR_RULES[config.year];
+
+  const areaPts = config.areaM2;
+  const energyPts = ENERGY_POINTS[config.dwellingType][config.energyLabel];
+  const kitchenPts = KITCHEN_TIERS[config.kitchenTier];
+  const bathPts = BATH_TIERS[config.bathTier];
+  const outdoorPts = OUTDOOR_TIERS[config.outdoorTier];
+  const amenitiesPts = kitchenPts + bathPts + outdoorPts;
+
+  const nonWozPts = Math.max(0, areaPts + energyPts + amenitiesPts);
+  const effectiveWoz = Math.max(config.wozValue, rule.minWoz);
+  const wozRawPts = (effectiveWoz / rule.wozDivisor) + ((effectiveWoz / config.areaM2) / rule.wozPerM2Divisor);
+  const uncappedTotal = nonWozPts + wozRawPts;
+
+  let wozCapApplied = false;
+  let wozPts = wozRawPts;
+  if (Math.round(uncappedTotal) >= rule.midMaxPts + 1 && wozRawPts > uncappedTotal / 3) {
+    wozCapApplied = true;
+    wozPts = nonWozPts / 2;
+  }
+
+  const totalRaw = nonWozPts + wozPts;
+  const totalPoints = Math.max(0, Math.round(totalRaw));
+
+  let sector = 'free';
+  if (totalPoints <= rule.socialMaxPts) sector = 'social';
+  else if (totalPoints <= rule.midMaxPts) sector = 'mid';
+
+  const isRegulated = sector !== 'free';
+  const maxRent = isRegulated ? interpolateMaxRent(totalPoints, rule) : null;
+
+  let rentStatus = 'free';
+  let rentDiff = 0;
+  if (isRegulated) {
+    rentDiff = Math.round((config.askedRent - maxRent) * 100) / 100;
+    rentStatus = rentDiff > 0.5 ? 'over' : 'within';
+  }
+
+  return {
+    config,
+    rule,
+    breakdown: {
+      areaPts,
+      energyPts,
+      kitchenPts,
+      bathPts,
+      outdoorPts,
+      amenitiesPts,
+      nonWozPts,
+      wozRawPts: Math.round(wozRawPts * 10) / 10,
+      wozPts: Math.round(wozPts * 10) / 10,
+      wozCapApplied
+    },
+    totalRaw: Math.round(totalRaw * 10) / 10,
+    totalPoints,
+    sector,
+    isRegulated,
+    maxRent,
+    rentStatus,
+    rentDiff
+  };
+}
+
+if (typeof module !== 'undefined') {
+  module.exports = {
+    ENERGY_LABELS,
+    ENERGY_POINTS,
+    KITCHEN_TIERS,
+    BATH_TIERS,
+    OUTDOOR_TIERS,
+    YEAR_RULES,
+    normalizeInput,
+    interpolateMaxRent,
+    evaluateWWS
+  };
+}
+</script>
+<script>
+'use strict';
+
+const el = id => document.getElementById(id);
+const storageKey = 'nl-huurprijs.language';
+const stateKey = 'nl-huurprijs.state.v1';
+const language = el('language');
+const dialog = document.querySelector('dialog');
+const toast = el('toast');
+const toastText = el('toastText');
+const undoBtn = el('undoBtn');
+
+const DEFAULT_STATE = Object.freeze({
+  schemaVersion: 1,
+  year: '2026',
+  dwellingType: 'apartment',
+  areaM2: 58,
+  wozValue: 340000,
+  energyLabel: 'B',
+  kitchenTier: 'standard',
+  bathTier: 'standard',
+  outdoorTier: 'balcony',
+  askedRent: 1450
+});
+
+let state = loadState();
+let lastUndoSnapshot = null;
+let toastTimer = 0;
+
+function showToast(message, options = {}) {
+  if (!toast || !toastText) return;
+  const durationMs = options.durationMs ?? 1800;
+  clearTimeout(toastTimer);
+  toastText.textContent = String(message ?? '');
+  if (options.canUndo && undoBtn) {
+    undoBtn.hidden = false;
+    toast.classList.add('has-action');
+  } else if (undoBtn) {
+    undoBtn.hidden = true;
+    toast.classList.remove('has-action');
+  }
+  if (typeof toast.showPopover === 'function') {
+    try { if (toast.matches(':popover-open')) toast.hidePopover(); } catch {}
+    try { toast.showPopover(); } catch {}
+  }
+  toast.classList.add('show');
+  toastTimer = setTimeout(() => {
+    toast.classList.remove('show', 'has-action');
+    if (undoBtn) undoBtn.hidden = true;
+    if (typeof toast.hidePopover === 'function') {
+      try { if (toast.matches(':popover-open')) toast.hidePopover(); } catch {}
+    }
+  }, durationMs);
+}
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem('archive:nl-huurprijs:v002:' + stateKey);
+    if (!raw) return normalizeInput(DEFAULT_STATE);
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return normalizeInput(DEFAULT_STATE);
+    return normalizeInput(parsed);
+  } catch {
+    return normalizeInput(DEFAULT_STATE);
+  }
+}
+
+function saveState() {
+  try {
+    localStorage.setItem('archive:nl-huurprijs:v002:' + stateKey, JSON.stringify({ ...state, schemaVersion: 1 }));
+  } catch {
+    // Ignore storage quota or private mode restrictions cleanly.
+  }
+}
+
+let choice = matchLanguage(new URLSearchParams(location.search).get('lang'));
+try { choice ||= matchLanguage(localStorage.getItem('archive:nl-huurprijs:v002:' + storageKey)); } catch {}
+el('version').textContent = RELEASE;
+language.add(new Option('', 'auto'));
+for (const [code, text] of Object.entries(messages)) language.add(new Option(text.name, code));
+
+function currentLang() {
+  return choice || detectLanguage(navigator.languages, navigator.language);
+}
+
+function formatEuro(amount, lang, decimals = 2) {
+  const locale = lang === 'nl' ? 'nl-NL' : 'en-IE';
+  return '€' + amount.toLocaleString(locale, {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals
+  });
+}
+
+function translate() {
+  const code = currentLang();
+  const t = messages[code];
+  document.documentElement.lang = code;
+  document.documentElement.dir = 'ltr';
+  document.title = t.appTitle;
+  el('appTitle').textContent = t.appTitle;
+  language.options[0].textContent = t.auto;
+  language.value = choice || 'auto';
+  for (const id of ['language', 'help', 'close']) {
+    const node = el(id);
+    if (node) node.setAttribute('aria-label', t[id]);
+  }
+  for (const node of document.querySelectorAll('[data-text]')) {
+    const key = node.dataset.text;
+    if (Object.hasOwn(t, key)) node.textContent = t[key];
+  }
+  const moreApps = el('moreApps');
+  if (moreApps) moreApps.setAttribute('aria-label', t.moreAppsAria);
+  const fb = el('feedback');
+  if (fb) {
+    const ver = typeof RELEASE === 'string' ? RELEASE : '';
+    const params = new URLSearchParams({ app: 'nl-huurprijs', v: ver, lang: code });
+    fb.setAttribute('href', 'https://peterkuo.github.io/webApps/feedback/?' + params.toString());
+  }
+  render();
+}
+
+language.onchange = () => {
+  choice = matchLanguage(language.value);
+  try {
+    if (choice) localStorage.setItem('archive:nl-huurprijs:v002:' + storageKey, choice);
+    else localStorage.removeItem('archive:nl-huurprijs:v002:' + storageKey);
+  } catch {}
+  if (location.protocol !== 'file:') {
+    const url = new URL(location.href);
+    url.searchParams.delete('lang');
+    history.replaceState(null, '', url);
+  }
+  translate();
+};
+
+window.addEventListener('languagechange', () => { if (!choice) translate(); });
+el('help').onclick = () => dialog.showModal();
+
+function svgEl(tag, attrs = {}, text = '') {
+  const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
+  if (text) node.textContent = text;
+  return node;
+}
+
+function renderGauge(result) {
+  const svg = el('gaugeSvg');
+  if (!svg) return;
+  const W = 600;
+  const padX = 18;
+  const barW = W - padX * 2;
+  const barY = 26;
+  const barH = 16;
+  const maxScale = 240;
+  const xOf = pts => padX + (Math.min(maxScale, Math.max(0, pts)) / maxScale) * barW;
+
+  const x0 = xOf(0);
+  const x143 = xOf(result.rule.socialMaxPts);
+  const x186 = xOf(result.rule.midMaxPts);
+  const xEnd = xOf(maxScale);
+
+  const nodes = [
+    svgEl('rect', { x: x0, y: barY, width: x143 - x0, height: barH, rx: 4, fill: '#d6e5dc' }),
+    svgEl('rect', { x: x143, y: barY, width: x186 - x143, height: barH, fill: '#f4e0bc' }),
+    svgEl('rect', { x: x186, y: barY, width: xEnd - x186, height: barH, rx: 4, fill: '#e5e2d7' }),
+    svgEl('line', { x1: x143, y1: barY - 6, x2: x143, y2: barY + barH + 6, stroke: '#2f5746', 'stroke-width': 2 }),
+    svgEl('line', { x1: x186, y1: barY - 6, x2: x186, y2: barY + barH + 6, stroke: '#9a5b13', 'stroke-width': 2 }),
+    svgEl('text', { x: x143, y: 15, 'text-anchor': 'middle', fill: '#2f5746', 'font-size': 11, 'font-weight': 700 }, '143'),
+    svgEl('text', { x: x186, y: 15, 'text-anchor': 'middle', fill: '#9a5b13', 'font-size': 11, 'font-weight': 700 }, '186'),
+    svgEl('text', { x: x0, y: 62, 'text-anchor': 'start', fill: '#5b665e', 'font-size': 10.5 }, '0'),
+    svgEl('text', { x: (x0 + x143) / 2, y: 62, 'text-anchor': 'middle', fill: '#2f5746', 'font-size': 10.5 }, '≤143 Social'),
+    svgEl('text', { x: (x143 + x186) / 2, y: 62, 'text-anchor': 'middle', fill: '#9a5b13', 'font-size': 10.5 }, '144–186 Mid'),
+    svgEl('text', { x: (x186 + xEnd) / 2, y: 62, 'text-anchor': 'middle', fill: '#5b665e', 'font-size': 10.5 }, '187+ Free')
+  ];
+
+  const px = xOf(result.totalPoints);
+  const pinColor = result.sector === 'social' ? '#2f5746' : result.sector === 'mid' ? '#9a5b13' : '#252f28';
+  nodes.push(svgEl('circle', {
+    cx: px, cy: barY + barH / 2, r: 9,
+    fill: '#fffef9', stroke: pinColor, 'stroke-width': 3.5
+  }));
+
+  svg.replaceChildren(...nodes);
+}
+
+function render() {
+  const code = currentLang();
+  const t = messages[code];
+  const res = evaluateWWS(state);
+  state = res.config;
+
+  const pill = el('statusPill');
+  const sectorLabel = res.sector === 'social' ? t.sectorSocial
+    : res.sector === 'mid' ? t.sectorMid : t.sectorFree;
+  pill.dataset.status = res.sector;
+  pill.textContent = sectorLabel;
+
+  el('pointsValue').textContent = `${res.totalPoints} ${t.ptsUnit}`;
+  el('maxRentValue').textContent = res.isRegulated
+    ? `${formatEuro(res.maxRent, code)} ${t.perMonth}`
+    : t.unregulated;
+
+  const rentStatus = el('rentStatusText');
+  rentStatus.className = 'muted';
+  if (!res.isRegulated) {
+    rentStatus.textContent = t.rentFreeNote;
+  } else if (res.rentStatus === 'over') {
+    rentStatus.className = 'rent-over';
+    rentStatus.textContent = t.rentOverBy.replace('{amount}', formatEuro(res.rentDiff, code).slice(1));
+  } else {
+    rentStatus.className = 'rent-within';
+    rentStatus.textContent = t.rentWithin.replace('{amount}', formatEuro(Math.max(0, -res.rentDiff), code).slice(1));
+  }
+  el('yearBadge').textContent = res.config.year;
+
+  el('valArea').textContent = `${res.breakdown.areaPts}`;
+  el('valWoz').textContent = `${res.breakdown.wozPts.toFixed(1)}`;
+  el('wozCapPill').hidden = !res.breakdown.wozCapApplied;
+  const ePts = res.breakdown.energyPts;
+  el('valEnergy').textContent = ePts >= 0 ? `+${ePts}` : `${ePts}`;
+  el('valAmenities').textContent = `+${res.breakdown.amenitiesPts}`;
+
+  renderGauge(res);
+
+  for (const btn of document.querySelectorAll('[data-dwelling]')) {
+    btn.setAttribute('aria-pressed', String(btn.dataset.dwelling === state.dwellingType));
+  }
+  for (const btn of document.querySelectorAll('[data-energy]')) {
+    btn.setAttribute('aria-pressed', String(btn.dataset.energy === state.energyLabel));
+  }
+  for (const btn of document.querySelectorAll('[data-kitchen]')) {
+    btn.setAttribute('aria-pressed', String(btn.dataset.kitchen === state.kitchenTier));
+  }
+  for (const btn of document.querySelectorAll('[data-bath]')) {
+    btn.setAttribute('aria-pressed', String(btn.dataset.bath === state.bathTier));
+  }
+  for (const btn of document.querySelectorAll('[data-outdoor]')) {
+    btn.setAttribute('aria-pressed', String(btn.dataset.outdoor === state.outdoorTier));
+  }
+  for (const btn of document.querySelectorAll('[data-year]')) {
+    btn.setAttribute('aria-pressed', String(btn.dataset.year === state.year));
+  }
+
+  const areaInput = el('area');
+  if (document.activeElement !== areaInput) areaInput.value = String(state.areaM2);
+  el('areaRange').value = String(Math.min(160, Math.max(15, state.areaM2)));
+
+  const wozInput = el('woz');
+  if (document.activeElement !== wozInput) wozInput.value = String(state.wozValue);
+  el('wozRange').value = String(Math.min(900000, Math.max(100000, state.wozValue)));
+
+  const rentInput = el('askedRent');
+  if (document.activeElement !== rentInput) rentInput.value = String(state.askedRent);
+}
+
+function setState(patch) {
+  state = normalizeInput({ ...state, ...patch });
+  saveState();
+  render();
+}
+
+for (const btn of document.querySelectorAll('[data-dwelling]')) {
+  btn.onclick = () => setState({ dwellingType: btn.dataset.dwelling });
+}
+for (const btn of document.querySelectorAll('[data-energy]')) {
+  btn.onclick = () => setState({ energyLabel: btn.dataset.energy });
+}
+for (const btn of document.querySelectorAll('[data-kitchen]')) {
+  btn.onclick = () => setState({ kitchenTier: btn.dataset.kitchen });
+}
+for (const btn of document.querySelectorAll('[data-bath]')) {
+  btn.onclick = () => setState({ bathTier: btn.dataset.bath });
+}
+for (const btn of document.querySelectorAll('[data-outdoor]')) {
+  btn.onclick = () => setState({ outdoorTier: btn.dataset.outdoor });
+}
+for (const btn of document.querySelectorAll('[data-year]')) {
+  btn.onclick = () => setState({ year: btn.dataset.year });
+}
+
+el('areaDown').onclick = () => setState({ areaM2: state.areaM2 - 2 });
+el('areaUp').onclick = () => setState({ areaM2: state.areaM2 + 2 });
+el('area').oninput = () => {
+  const v = Number(el('area').value);
+  if (Number.isFinite(v) && v >= 12) setState({ areaM2: v });
+};
+el('area').onblur = () => { el('area').value = String(state.areaM2); };
+el('areaRange').oninput = () => setState({ areaM2: Number(el('areaRange').value) });
+
+el('wozDown').onclick = () => setState({ wozValue: state.wozValue - 10000 });
+el('wozUp').onclick = () => setState({ wozValue: state.wozValue + 10000 });
+el('woz').oninput = () => {
+  const v = Number(el('woz').value);
+  if (Number.isFinite(v) && v >= 50000) setState({ wozValue: v });
+};
+el('woz').onblur = () => { el('woz').value = String(state.wozValue); };
+el('wozRange').oninput = () => setState({ wozValue: Number(el('wozRange').value) });
+
+el('rentDown').onclick = () => setState({ askedRent: Math.max(0, state.askedRent - 50) });
+el('rentUp').onclick = () => setState({ askedRent: state.askedRent + 50 });
+el('askedRent').oninput = () => {
+  const v = Number(el('askedRent').value);
+  if (Number.isFinite(v) && v >= 0) setState({ askedRent: v });
+};
+el('askedRent').onblur = () => { el('askedRent').value = String(state.askedRent); };
+
+function buildSummaryText() {
+  const code = currentLang();
+  const t = messages[code];
+  const res = evaluateWWS(state);
+  const sectorLabel = res.sector === 'social' ? t.sectorSocial
+    : res.sector === 'mid' ? t.sectorMid : t.sectorFree;
+  const maxRentStr = res.isRegulated ? `${formatEuro(res.maxRent, code)}${t.perMonth}` : t.unregulated;
+  const typeLabel = state.dwellingType === 'house' ? t.typeHouse : t.typeApartment;
+  return t.summaryTemplate
+    .replace('{year}', state.year)
+    .replace('{type}', typeLabel)
+    .replace('{area}', String(state.areaM2))
+    .replace('{woz}', state.wozValue.toLocaleString(code === 'nl' ? 'nl-NL' : 'en-IE'))
+    .replace('{label}', state.energyLabel)
+    .replace('{points}', String(res.totalPoints))
+    .replace('{sector}', sectorLabel)
+    .replace('{maxRent}', maxRentStr)
+    .replace('{asked}', String(state.askedRent));
+}
+
+async function copyTextWithFallback(text, okMsg, failMsg) {
+  if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+    try {
+      await navigator.clipboard.writeText(text);
+      showToast(okMsg);
+      return;
+    } catch {}
+  }
+  try {
+    const area = document.createElement('textarea');
+    area.value = text;
+    area.setAttribute('readonly', '');
+    area.style.position = 'fixed';
+    area.style.opacity = '0';
+    document.body.append(area);
+    area.select();
+    const ok = document.execCommand('copy');
+    area.remove();
+    showToast(ok ? okMsg : failMsg);
+  } catch {
+    showToast(failMsg);
+  }
+}
+
+el('share').onclick = async () => {
+  const code = currentLang();
+  const t = messages[code];
+  const summary = buildSummaryText();
+  const url = /^https?:$/.test(location.protocol) ? location.origin + location.pathname : '';
+  const payload = url ? `${summary}\n${url}` : summary;
+  if (typeof navigator.share === 'function') {
+    try {
+      await navigator.share(url
+        ? { title: t.appTitle, text: summary, url }
+        : { title: t.appTitle, text: summary });
+      return;
+    } catch (err) {
+      if (err && err.name === 'AbortError') return;
+    }
+  }
+  await copyTextWithFallback(payload, t.shareCopied, t.shareFailed);
+};
+
+el('copySummary').onclick = async () => {
+  const t = messages[currentLang()];
+  await copyTextWithFallback(buildSummaryText(), t.copied, t.copyFallback);
+};
+
+el('resetBtn').onclick = () => {
+  lastUndoSnapshot = { ...state };
+  state = normalizeInput(DEFAULT_STATE);
+  saveState();
+  render();
+  showToast(messages[currentLang()].resetDone, { durationMs: 4200, canUndo: true });
+};
+
+undoBtn.onclick = () => {
+  if (!lastUndoSnapshot) return;
+  state = normalizeInput(lastUndoSnapshot);
+  lastUndoSnapshot = null;
+  saveState();
+  render();
+  clearTimeout(toastTimer);
+  toast.classList.remove('show', 'has-action');
+  undoBtn.hidden = true;
+  if (typeof toast.hidePopover === 'function') {
+    try { if (toast.matches(':popover-open')) toast.hidePopover(); } catch {}
+  }
+};
+
+document.addEventListener('keydown', event => {
+  if (event.key === '?' && !event.ctrlKey && !event.metaKey && !event.altKey) {
+    const tag = document.activeElement?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    if (!dialog.open) {
+      event.preventDefault();
+      dialog.showModal();
+    }
+  }
+});
+
+window.addEventListener('error', () => {
+  showToast('Unexpected error. Use Reset if display looks wrong.', { durationMs: 3000 });
+});
+window.addEventListener('unhandledrejection', () => {
+  showToast('Unexpected error. Use Reset if display looks wrong.', { durationMs: 3000 });
+});
+
+translate();
+</script>
+<script>
+(function enableDownload() {
+  if (!/^https?:$/.test(location.protocol)) return;
+  const link = document.createElement('a');
+  link.href = location.pathname;
+  link.download = 'nl-huurprijs-' + RELEASE + '.html';
+  link.dataset.text = 'download';
+  link.textContent = messages[document.documentElement.lang].download;
+  document.querySelector('dialog footer')?.prepend(link);
+  document.addEventListener('keydown', event => {
+    if (event.defaultPrevented || !event.cancelable || event.altKey || event.shiftKey ||
+        event.ctrlKey === event.metaKey || event.key.toLowerCase() !== 's') return;
+    event.preventDefault();
+    if (!event.repeat) link.click();
+  });
+})();
+</script>
+</body>
+</html>
